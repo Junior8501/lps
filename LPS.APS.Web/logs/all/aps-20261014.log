@@ -1,0 +1,133 @@
+[2026-10-14 08:44:41.248 INF] [] ========================================
+[2026-10-14 08:44:41.282 INF] [] LPS.APS 应用程序启动中...
+[2026-10-14 08:44:41.283 INF] [] ========================================
+[2026-10-14 08:44:42.114 INF] [] LPS.APS 应用程序启动完成
+[2026-10-14 08:44:42.119 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting starting
+[2026-10-14 08:44:42.207 INF] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5460
+[2026-10-14 08:44:42.216 INF] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-10-14 08:44:42.217 INF] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-10-14 08:44:42.217 INF] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-14 08:44:42.217 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting started
+[2026-10-14 08:44:42.408 WRN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-14 08:50:47.230 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-14 08:50:47.787 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-10-14 08:50:48.409 ERR] [LPS.APS.Web.Controllers.ProductionWorkCalendarController] ProductionWorkCalendar query failed
+Microsoft.Data.SqlClient.SqlException (0x80131904): 在排序依据列表中多次指定了某一列。排序依据列表中的列必须是唯一的。
+   at Microsoft.Data.SqlClient.SqlCommand.<>c.<ExecuteDbDataReaderAsync>b__195_0(Task`1 result)
+   at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Dapper.SqlMapper.QueryAsync[T](IDbConnection cnn, Type effectiveType, CommandDefinition command) in /_/Dapper/SqlMapper.Async.cs:line 434
+   at LPS.APS.Engine.Data.DatabaseConnectionManager.QueryAsync[T](String sql, Object parameters, CommandType commandType, DatabaseId db, Nullable`1 commandTimeout) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Data\DatabaseConnectionManager.cs:line 203
+   at LPS.APS.Application.Services.ProductionWorkCalendarService.QueryAsync(String scopeType, Nullable`1 factoryId, Nullable`1 departmentId, Boolean includeInactive, Int32 pageIndex, Int32 pageSize, String sortBy, String sortDir, CancellationToken ct) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\ProductionWorkCalendarService.cs:line 106
+   at LPS.APS.Web.Controllers.ProductionWorkCalendarController.Query(String scopeType, Nullable`1 factoryId, Nullable`1 departmentId, Boolean includeInactive, Int32 pageIndex, Int32 pageSize, String sortBy, String sortDir, CancellationToken ct) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Controllers\ProductionWorkCalendarController.cs:line 64
+ClientConnectionId:230345e7-599e-4c36-9f0b-e249ca689a22
+Error Number:169,State:1,Class:15
+[2026-10-14 08:51:53.493 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-14 08:51:53.530 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-10-14 08:51:53.631 ERR] [LPS.APS.Web.Controllers.ProductionWorkCalendarController] ProductionWorkCalendar query failed
+Microsoft.Data.SqlClient.SqlException (0x80131904): 在排序依据列表中多次指定了某一列。排序依据列表中的列必须是唯一的。
+   at Microsoft.Data.SqlClient.SqlCommand.<>c.<ExecuteDbDataReaderAsync>b__195_0(Task`1 result)
+   at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Dapper.SqlMapper.QueryAsync[T](IDbConnection cnn, Type effectiveType, CommandDefinition command) in /_/Dapper/SqlMapper.Async.cs:line 434
+   at LPS.APS.Engine.Data.DatabaseConnectionManager.QueryAsync[T](String sql, Object parameters, CommandType commandType, DatabaseId db, Nullable`1 commandTimeout) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Data\DatabaseConnectionManager.cs:line 203
+   at LPS.APS.Application.Services.ProductionWorkCalendarService.QueryAsync(String scopeType, Nullable`1 factoryId, Nullable`1 departmentId, Boolean includeInactive, Int32 pageIndex, Int32 pageSize, String sortBy, String sortDir, CancellationToken ct) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\ProductionWorkCalendarService.cs:line 106
+   at LPS.APS.Web.Controllers.ProductionWorkCalendarController.Query(String scopeType, Nullable`1 factoryId, Nullable`1 departmentId, Boolean includeInactive, Int32 pageIndex, Int32 pageSize, String sortBy, String sortDir, CancellationToken ct) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Controllers\ProductionWorkCalendarController.cs:line 64
+ClientConnectionId:230345e7-599e-4c36-9f0b-e249ca689a22
+Error Number:169,State:1,Class:15
+[2026-10-14 08:57:20.302 INF] [] ========================================
+[2026-10-14 08:57:20.333 INF] [] LPS.APS 应用程序启动中...
+[2026-10-14 08:57:20.334 INF] [] ========================================
+[2026-10-14 08:57:21.248 INF] [] LPS.APS 应用程序启动完成
+[2026-10-14 08:57:21.253 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting starting
+[2026-10-14 08:57:21.342 INF] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5470
+[2026-10-14 08:57:21.353 INF] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-10-14 08:57:21.353 INF] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-10-14 08:57:21.353 INF] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-14 08:57:21.354 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting started
+[2026-10-14 08:58:01.458 WRN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-14 08:58:01.633 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-14 08:58:02.094 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-10-14 16:40:42.201 INF] [] ========================================
+[2026-10-14 16:40:42.238 INF] [] LPS.APS 应用程序启动中...
+[2026-10-14 16:40:42.238 INF] [] ========================================
+[2026-10-14 16:40:43.267 INF] [] LPS.APS 应用程序启动完成
+[2026-10-14 16:40:43.271 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting starting
+[2026-10-14 16:40:43.372 INF] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5480
+[2026-10-14 16:40:43.383 INF] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-10-14 16:40:43.383 INF] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-10-14 16:40:43.384 INF] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-14 16:40:43.384 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting started
+[2026-10-14 16:41:12.531 WRN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-14 16:41:12.727 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-14 16:41:13.239 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-10-14 16:41:14.127 ERR] [LPS.APS.Web.Controllers.ResourceCalendarController] ResourceCalendar AddSingle failed
+System.ArgumentException: 单条窗口不得跨天（跨天夜班请拆两条：当晚段 + 次日凌晨段）
+   at LPS.APS.Application.Services.ResourceCalendarService.AddSingleAsync(ResourceCalendarSingleRequest request, Int32 actorUserId, CancellationToken ct) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\ResourceCalendarService.cs:line 117
+   at LPS.APS.Web.Controllers.ResourceCalendarController.AddSingle(ResourceCalendarSingleRequest request, CancellationToken ct) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Controllers\ResourceCalendarController.cs:line 74
+[2026-10-14 16:42:23.879 INF] [] ========================================
+[2026-10-14 16:42:23.910 INF] [] LPS.APS 应用程序启动中...
+[2026-10-14 16:42:23.910 INF] [] ========================================
+[2026-10-14 16:42:24.659 INF] [] LPS.APS 应用程序启动完成
+[2026-10-14 16:42:24.663 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting starting
+[2026-10-14 16:42:24.743 INF] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5490
+[2026-10-14 16:42:24.754 INF] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-10-14 16:42:24.754 INF] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-10-14 16:42:24.755 INF] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-14 16:42:24.755 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting started
+[2026-10-14 16:42:39.288 WRN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-14 16:42:39.425 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-14 16:42:39.927 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-10-14 16:42:58.101 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-14 16:42:58.132 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-10-14 16:47:00.178 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-14 16:47:00.211 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-10-14 17:20:54.096 INF] [] ========================================
+[2026-10-14 17:20:54.132 INF] [] LPS.APS 应用程序启动中...
+[2026-10-14 17:20:54.133 INF] [] ========================================
+[2026-10-14 17:20:55.137 INF] [] LPS.APS 应用程序启动完成
+[2026-10-14 17:20:55.142 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting starting
+[2026-10-14 17:20:55.238 INF] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5500
+[2026-10-14 17:20:55.249 INF] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-10-14 17:20:55.249 INF] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-10-14 17:20:55.249 INF] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-14 17:20:55.250 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting started
+[2026-10-14 17:21:23.543 WRN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-14 17:21:23.718 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-14 17:21:24.230 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-10-14 17:21:39.845 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-14 17:21:39.875 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-10-14 17:22:34.684 INF] [] ========================================
+[2026-10-14 17:22:34.715 INF] [] LPS.APS 应用程序启动中...
+[2026-10-14 17:22:34.715 INF] [] ========================================
+[2026-10-14 17:22:35.469 INF] [] LPS.APS 应用程序启动完成
+[2026-10-14 17:22:35.474 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting starting
+[2026-10-14 17:22:35.548 INF] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5510
+[2026-10-14 17:22:35.558 INF] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-10-14 17:22:35.558 INF] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-10-14 17:22:35.558 INF] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-14 17:22:35.559 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting started
+[2026-10-14 17:22:53.669 WRN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-14 17:22:53.823 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-14 17:22:54.311 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-10-14 19:22:29.702 INF] [] ========================================
+[2026-10-14 19:22:29.739 INF] [] LPS.APS 应用程序启动中...
+[2026-10-14 19:22:29.739 INF] [] ========================================
+[2026-10-14 19:22:30.789 INF] [] LPS.APS 应用程序启动完成
+[2026-10-14 19:22:30.795 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting starting
+[2026-10-14 19:22:30.897 INF] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5520
+[2026-10-14 19:22:30.908 INF] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-10-14 19:22:30.909 INF] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-10-14 19:22:30.909 INF] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-14 19:22:30.909 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting started
+[2026-10-14 19:22:43.692 WRN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-14 19:22:43.875 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-14 19:22:44.357 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system

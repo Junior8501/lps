@@ -1,5 +1,8 @@
 using FluentAssertions;
 using LPS.APS.Application.Services;
+using LPS.APS.Application.Services.Query;
+using LPS.APS.Core.Authorization;
+using LPS.APS.Core.Dto;
 using LPS.APS.Core.DTOs.Governance;
 using LPS.APS.Core.Interfaces;
 using LPS.APS.Engine.Data;
@@ -8,6 +11,8 @@ using LPS.APS.Engine.Repositories.Governance;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using Xunit;
 using PlanVersion = LPS.APS.Core.Entities.APS.PlanVersion;
 using RuleSetVersion = LPS.APS.Core.Entities.APS.RuleSetVersion;
@@ -40,6 +45,8 @@ public class RunLifecycleServiceIntegrationTests : IDisposable
     private long _testStrategyProfileVersionId;
     private long _testRuleSetVersionId;
     private long _testParameterSetVersionId;
+    /// <summary>策略包版本是否为「采用环境既有默认」：为 true 时清理阶段不得删除（不属本用例）</summary>
+    private bool _strategyProfileVersionIsAdopted;
     private int _testScheduleRunId;
     private int _testPlanVersionId;
     private int _testBasePlanVersionId;
@@ -50,7 +57,7 @@ public class RunLifecycleServiceIntegrationTests : IDisposable
 
     public RunLifecycleServiceIntegrationTests()
     {
-        _now = DateTime.UtcNow;
+        _now = DateTime.Now;
         _uniqueSuffix = $"{_now:yyyyMMddHHmmssfff}-{Guid.NewGuid():N}".Substring(0, 30);
 
         _cm = TestEnvironment.GetConnectionManager();
@@ -64,16 +71,56 @@ public class RunLifecycleServiceIntegrationTests : IDisposable
 
         var auditRepo = CreateAuditRepository(loggerFactory);
 
+        // 5e：业务范围集成测试用 Global 放行（范围归属校验逻辑已由单元测试覆盖；此处聚焦真实落库链路）
+        var dataScopeService = new Mock<IDataScopeService>();
+        dataScopeService
+            .Setup(s => s.EnsureInScopeAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        // 缺口A（R11-3B 项1）：域集默认空 → 跳过 ProductFamily/Factory 两维校验（本集成测试聚焦真实落库链路）；
+        // 范围解析默认 Global（全放行），两维判定由单元测试覆盖。
+        var domainDefinitionService = new Mock<IDomainDefinitionService>();
+        domainDefinitionService
+            .Setup(s => s.GetActiveDomainsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<DomainDefinitionInfo>());
+        var masterDataLookup = new Mock<IMasterDataLookupRepository>();
+        // R11-3b 对象级：集成测试聚焦真实落库链路，对象级维度默认空集合放行（真实维度判定由单元测试覆盖）；
+        // 避免为真实激活路径留下未 Setup 的空引用 mock。
+        var overviewQueryRepo = new Mock<IOverviewQueryRepository>();
+        overviewQueryRepo
+            .Setup(r => r.GetPlanVersionObjectScopeDimensionsAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PlanVersionObjectScopeDimensions());
+
+        // P1-02：3→2 排程发令枪默认成功（真实 2号位 主流程不在集成测试内重演）
+        var schedulingOrchestrator = new Mock<ISchedulingOrchestrator>();
+        schedulingOrchestrator
+            .Setup(o => o.RunSchedulingAndFinalizeAsync(
+                It.IsAny<int>(), It.IsAny<int>(), It.IsAny<long>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SchedulingRunResult { IsSuccess = true });
+        // P1-03：FAILED 恢复内联执行 seam（ExecuteRunAsync）默认全成功
+        schedulingOrchestrator
+            .Setup(o => o.ExecuteRunAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SchedulingRunResult { IsSuccess = true });
+
+        var scheduleRunService = new Mock<IScheduleRunService>();
+
         _service = new RunLifecycleService(
             _scheduleRunRepo,
             _planVersionRepo,
             _strategyProfileVersionRepo,
             _ruleSetVersionRepo,
             _parameterSetVersionRepo,
-            auditRepo);
+            auditRepo,
+            dataScopeService.Object,
+            domainDefinitionService.Object,
+            masterDataLookup.Object,
+            overviewQueryRepo.Object,
+            schedulingOrchestrator.Object,
+            scheduleRunService.Object,
+            loggerFactory.CreateLogger<RunLifecycleService>());
     }
 
-    private static GovernanceAuditLogRepository CreateAuditRepository(ILoggerFactory loggerFactory)
+    private static AuditLogRepository CreateAuditRepository(ILoggerFactory loggerFactory)
     {
         var configuration = new ConfigurationBuilder()
             .SetBasePath(Directory.GetCurrentDirectory())
@@ -85,9 +132,7 @@ public class RunLifecycleServiceIntegrationTests : IDisposable
         var options = new DbContextOptionsBuilder<AuthDbContext>()
             .UseSqlServer(authConn)
             .Options;
-        return new GovernanceAuditLogRepository(
-            new AuthDbContext(options),
-            loggerFactory.CreateLogger<GovernanceAuditLogRepository>());
+        return new AuditLogRepository(new AuthDbContext(options), NullLogger<AuditLogRepository>.Instance);
     }
 
     [SkippableFact]
@@ -95,13 +140,13 @@ public class RunLifecycleServiceIntegrationTests : IDisposable
     {
         Skip.If(!TestEnvironment.IsAuthDbAvailable(), "测试环境缺 APS_Auth 库，需 2号位部署后转绿");
         Skip.If(!TestEnvironment.HasScheduleRunExpectedDomainKeysColumn(), "测试库 ScheduleRun 缺 ExpectedDomainKeysJson 列（冻结 DDL v5.1.2 未迁移），需 2号位迁移后转绿");
-        Skip.If(!TestEnvironment.HasGovernanceAuditLogTable(), "测试库缺 GovernanceAuditLog 表（审计 DDL 未迁移），需 2号位建表后转绿");
+        Skip.If(!TestEnvironment.HasAuditLogTable(), "测试库缺 AuditLog 表（审计 DDL 未迁移），需 2号位建表后转绿");
 
         // 建 FAILED 运行（预期 Domain 冻结 ["D1","D2"]，引用真实策略包版本）
         await SetupFailedRunAsync();
 
         // 恢复：新建 RUNNING 继承基线（新 Run Id 必须存字段，供 Dispose 清理——否则引用策略版本残留，删版本 FK 冲突）
-        _testRecoveredRunId = await _service.RecoverFailedRunAsync(_testScheduleRunId, CancellationToken.None);
+        _testRecoveredRunId = await _service.RecoverFailedRunAsync(_testScheduleRunId, 1, "IT_RECOVER", CancellationToken.None);
 
         // 新记录落库验证：RUNNING + 继承 RunType/StrategyProfileVersionId/ExpectedDomainKeysJson
         var newRun = await _scheduleRunRepo.GetByIdAsync(_testRecoveredRunId);
@@ -115,6 +160,12 @@ public class RunLifecycleServiceIntegrationTests : IDisposable
         var oldRun = await _scheduleRunRepo.GetByIdAsync(_testScheduleRunId);
         oldRun!.Status.Should().Be("FAILED");
         oldRun.ErrorMessage.Should().Be("致命错误");
+
+        // P1-03：恢复壳落库（一域一壳 2 个 RECOVERY 壳，Status='BUILDING'，SourceScheduleRunId=新 Run）
+        var shells = await _planVersionRepo.GetByScheduleRunIdAsync(_testRecoveredRunId, CancellationToken.None);
+        shells.Should().HaveCount(2);
+        shells.Should().OnlyContain(s => s.VersionCategory == "RECOVERY" && s.Status == "BUILDING");
+        shells.Select(s => s.DomainKey).Should().BeEquivalentTo(new[] { "D1", "D2" });
     }
 
     [SkippableFact]
@@ -168,28 +219,31 @@ public class RunLifecycleServiceIntegrationTests : IDisposable
         trace.ParameterSetVersionCode.Should().NotBeNullOrWhiteSpace();
         trace.ExpectedDomainKeysJson.Should().Be("""["D1"]""");
         trace.PlanVersionId.Should().Be(_testPlanVersionId);
+        // PlanVersionStatus 回显 Status 列（该夹具已采用：Status='ACTIVE'）
         trace.PlanVersionStatus.Should().Be("ACTIVE");
     }
 
     [SkippableFact]
     public async Task 候选确认与激活_真实库落库()
     {
-        Skip.If(!TestEnvironment.IsAuthDbAvailable() || !TestEnvironment.HasGovernanceAuditLogTable(),
-            "测试环境缺 APS_Auth 库或 GovernanceAuditLog 表（审计 DDL 未迁移），需 2号位建表后转绿");
+        Skip.If(!TestEnvironment.IsAuthDbAvailable() || !TestEnvironment.HasAuditLogTable(),
+            "测试环境缺 APS_Auth 库或 AuditLog 表（审计 DDL 未迁移），需 2号位建表后转绿");
 
         await SetupCandidateAsync();
 
         // 确认（二轮复审 P0-05）：仅记审计，不写 ActivatedAt/ActivatedBy、不转 ACTIVE
-        await _service.ConfirmCandidateAsync(_testPlanVersionId, "tester", "集成测试确认", CancellationToken.None);
+        await _service.ConfirmCandidateAsync(_testPlanVersionId, 1, "tester", "集成测试确认", CancellationToken.None);
         var confirmed = await _planVersionRepo.GetByIdAsync(_testPlanVersionId);
-        confirmed!.Status.Should().Be("Computed");
+        confirmed!.Status.Should().Be("CANDIDATE");
         confirmed.ActivatedAt.Should().BeNull();
         confirmed.ActivatedBy.Should().BeNull();
 
         // 激活（二轮复审 P0-03/04/06）：已确认 + 来源 MANUAL_RESCHEDULE 可激活 → 原子替换 CANDIDATE → ACTIVE
-        await _service.ActivateCandidateAsync(_testPlanVersionId, "tester", CancellationToken.None);
+        await _service.ActivateCandidateAsync(_testPlanVersionId, 1, "tester", CancellationToken.None);
         var activated = await _planVersionRepo.GetByIdAsync(_testPlanVersionId);
+        // 口径回退（B）：激活写 Status='ACTIVE'；身份 VersionCategory 出生即定，激活不动它
         activated!.Status.Should().Be("ACTIVE");
+        activated.VersionCategory.Should().Be("CANDIDATE");
         activated.ActivatedAt.Should().NotBeNull();
         activated.ActivatedBy.Should().Be("tester");
     }
@@ -199,7 +253,7 @@ public class RunLifecycleServiceIntegrationTests : IDisposable
     {
         Skip.If(!TestEnvironment.IsAuthDbAvailable(), "测试环境缺 APS_Auth 库，需 2号位部署后转绿");
         Skip.If(!TestEnvironment.HasScheduleRunExpectedDomainKeysColumn(), "测试库 ScheduleRun 缺 ExpectedDomainKeysJson 列（冻结 DDL v5.1.2 未迁移），需 2号位迁移后转绿");
-        Skip.If(!TestEnvironment.HasGovernanceAuditLogTable(), "测试库缺 GovernanceAuditLog 表（审计 DDL 未迁移），需 2号位建表后转绿");
+        Skip.If(!TestEnvironment.HasAuditLogTable(), "测试库缺 AuditLog 表（审计 DDL 未迁移），需 2号位建表后转绿");
 
         // 建前置：MANUAL_RESCHEDULE 默认 PUBLISHED 策略版本 + 唯一 Domain 的 ACTIVE Base 计划版本
         // （唯一 Domain 防 xUnit 并行下其他用例同域 ACTIVE 触发 UQ_PlanVersion_OneActivePerDomain）
@@ -213,7 +267,7 @@ public class RunLifecycleServiceIntegrationTests : IDisposable
             Purpose = "MANUAL_ADJUSTMENT",
             DomainKey = domainKey,
             Actor = "tester",
-        }, CancellationToken.None);
+        }, 1, CancellationToken.None);
 
         // 新 Run 落库：RUNNING + BasePlanVersionId + 冻结 Domain 基线 + 继承默认策略版本
         _testCreatedRunId = result.NewScheduleRunId;
@@ -227,12 +281,12 @@ public class RunLifecycleServiceIntegrationTests : IDisposable
         run.StrategyProfileVersionId.Should().Be(_testStrategyProfileVersionId);
         run.ExpectedDomainKeysJson.Should().Be($"""["{domainKey}"]""");
 
-        // 新壳落库：CANDIDATE + Created + SourceScheduleRunId=新 Run（白天候选壳初始态，D7 词表）
+        // 新壳落库：CANDIDATE + BUILDING + SourceScheduleRunId=新 Run（白天候选壳初始态，冻结词表）
         _testPlanVersionId = result.NewPlanVersionId;
         var shell = await _planVersionRepo.GetByIdAsync(result.NewPlanVersionId);
         shell.Should().NotBeNull();
         shell!.VersionCategory.Should().Be("CANDIDATE");
-        shell.Status.Should().Be("Created");
+        shell.Status.Should().Be("BUILDING");
         shell.DomainKey.Should().Be(domainKey);
         shell.SourceScheduleRunId.Should().Be(result.NewScheduleRunId);
     }
@@ -242,6 +296,52 @@ public class RunLifecycleServiceIntegrationTests : IDisposable
     /// + DomainKey 对应 ACTIVE Base 计划版本（白天 Candidate 锚定，只读）。
     /// </summary>
     private async Task SetupBaseActiveAndDefaultStrategyAsync(string domainKey)
+    {
+        // 默认策略包版本：先看环境是否已有当前有效默认（口径同 RunLifecycleService.cs:652-671：
+        // 候选集 → 生效窗过滤 → 0/1/多）。已有则采用，无则自建，多于 1 条直接失败。
+        if (!await TryAdoptExistingDefaultStrategyAsync())
+        {
+            await CreateFixtureDefaultStrategyAsync();
+        }
+
+        await CreateCompletedRunAndBaseAsync(domainKey);
+    }
+
+    /// <summary>
+    /// 采用环境既有的 MANUAL_RESCHEDULE 当前有效默认版本（若存在且唯一）。
+    /// 夹具<b>不得</b>再插第二个默认版本：否则 <c>CreateCandidateRunAsync</c> 读到 2 条默认即按红线 #4
+    /// fail-closed 抛「歧义拒绝创建」——报错看起来像数据缺陷，实际是夹具与常驻真实默认撞车。
+    /// </summary>
+    /// <returns><c>true</c>＝已采用既有默认（本用例不再自建）；<c>false</c>＝环境无默认，需自建</returns>
+    private async Task<bool> TryAdoptExistingDefaultStrategyAsync()
+    {
+        var candidates = await _strategyProfileVersionRepo.GetDefaultByRunTypeAsync("MANUAL_RESCHEDULE");
+        var effective = candidates
+            .Where(v => (!v.EffectiveFrom.HasValue || v.EffectiveFrom.Value <= _now)
+                     && (!v.EffectiveTo.HasValue || v.EffectiveTo.Value >= _now))
+            .ToList();
+
+        if (effective.Count > 1)
+        {
+            // 环境本身就是歧义态：不掩盖、也不再造第三个默认，直接把事实摆出来
+            throw new InvalidOperationException(
+                $"测试环境 MANUAL_RESCHEDULE 存在 {effective.Count} 个当前有效默认策略包版本" +
+                $"（Id=[{string.Join(",", effective.Select(x => x.Id))}]）：属环境数据歧义，本用例不掩盖");
+        }
+
+        if (effective.Count == 0)
+        {
+            return false;
+        }
+
+        // 采用既有默认：清理阶段绝不能删除这条不属于本用例的真实默认（见 CleanupTestDataAsync）
+        _testStrategyProfileVersionId = effective[0].Id;
+        _strategyProfileVersionIsAdopted = true;
+        return true;
+    }
+
+    /// <summary>环境无默认时自建：规则集/参数集/策略包 + 各一条 PUBLISHED 版本 + 默认策略包版本</summary>
+    private async Task CreateFixtureDefaultStrategyAsync()
     {
         var ruleSetId = await _cm.QueryFirstOrDefaultAsync<long>(
             "INSERT INTO [dbo].[RuleSet] ([RuleSetCode], [RuleSetName], [Description], [IsActive], [CreatedAt], [CreatedBy]) VALUES (@Code, @Name, @Description, 1, @CreatedAt, @CreatedBy); SELECT CAST(SCOPE_IDENTITY() AS BIGINT);",
@@ -290,8 +390,11 @@ public class RunLifecycleServiceIntegrationTests : IDisposable
             CreatedBy = "IntegrationTest",
         });
         _testStrategyProfileVersionId = spv.Id;
+    }
 
-        // COMPLETED 运行 + DomainKey 对应 ACTIVE Base 计划版本（白天 Candidate 锚定，只读）
+    /// <summary>建 COMPLETED 运行 + DomainKey 对应 ACTIVE Base 计划版本（白天 Candidate 锚定，只读）</summary>
+    private async Task CreateCompletedRunAndBaseAsync(string domainKey)
+    {
         _testScheduleRunId = await _cm.QueryFirstOrDefaultAsync<int>(
             @"INSERT INTO [dbo].[ScheduleRun]
                 ([RunType], [Status], [TriggeredBy], [DataCutoffTime],
@@ -312,7 +415,7 @@ public class RunLifecycleServiceIntegrationTests : IDisposable
                 ([VersionCode], [VersionCategory], [DomainKey], [Status], [SourceScheduleRunId],
                  [PlanHorizonStart], [PlanHorizonEnd], [ComputeMode], [CreatedBy], [CreatedAt])
               VALUES
-                (@VersionCode, 'RESCHEDULE', @DomainKey, 'ACTIVE', @SourceScheduleRunId,
+                (@VersionCode, 'DAILY_BASELINE', @DomainKey, 'ACTIVE', @SourceScheduleRunId,
                  @PlanHorizonStart, @PlanHorizonEnd, 'SIMULATION', 'IntegrationTest', GETDATE());
               SELECT CAST(SCOPE_IDENTITY() AS INT);",
             new
@@ -375,7 +478,7 @@ public class RunLifecycleServiceIntegrationTests : IDisposable
                 ([VersionCode], [VersionCategory], [DomainKey], [Status], [SourceScheduleRunId],
                  [PlanHorizonStart], [PlanHorizonEnd], [ComputeMode], [CreatedBy], [CreatedAt])
               VALUES
-                (@VersionCode, 'RESCHEDULE', 'D1', 'ACTIVE', @SourceScheduleRunId,
+                (@VersionCode, 'DAILY_BASELINE', 'D1', 'ACTIVE', @SourceScheduleRunId,
                  @PlanHorizonStart, @PlanHorizonEnd, 'SIMULATION', 'IntegrationTest', GETDATE());
               SELECT CAST(SCOPE_IDENTITY() AS INT);",
             new
@@ -405,7 +508,7 @@ public class RunLifecycleServiceIntegrationTests : IDisposable
                 ([VersionCode], [VersionCategory], [DomainKey], [Status], [SourceScheduleRunId],
                  [PlanHorizonStart], [PlanHorizonEnd], [ComputeMode], [CreatedBy], [CreatedAt])
               VALUES
-                (@VersionCode, 'CANDIDATE', 'D1', 'Computed', @SourceScheduleRunId,
+                (@VersionCode, 'CANDIDATE', 'D1', 'CANDIDATE', @SourceScheduleRunId,
                  @PlanHorizonStart, @PlanHorizonEnd, 'SIMULATION', 'IntegrationTest', GETDATE());
               SELECT CAST(SCOPE_IDENTITY() AS INT);",
             new
@@ -498,9 +601,12 @@ public class RunLifecycleServiceIntegrationTests : IDisposable
         }
         if (_testRecoveredRunId > 0)
         {
+            // P1-03：恢复会一域一壳写入 RECOVERY PlanVersion（SourceScheduleRunId=新 Run），须先删壳再删 Run，避免 FK 冲突
+            await _cm.ExecuteAsync("DELETE FROM PlanVersion WHERE SourceScheduleRunId = @Id", new { Id = _testRecoveredRunId }, db: DatabaseId.APS);
             await _cm.ExecuteAsync("DELETE FROM ScheduleRun WHERE Id = @Id", new { Id = _testRecoveredRunId }, db: DatabaseId.APS);
         }
-        if (_testStrategyProfileVersionId > 0)
+        // 采用环境既有默认时不删：该行不属本用例，删掉会破坏真实默认
+        if (_testStrategyProfileVersionId > 0 && !_strategyProfileVersionIsAdopted)
         {
             await _cm.ExecuteAsync("DELETE FROM StrategyProfileVersion WHERE Id = @Id", new { Id = _testStrategyProfileVersionId }, db: DatabaseId.APS);
         }

@@ -1,0 +1,38 @@
+[2026-11-07 11:19:07.287] [] ========================================
+[2026-11-07 11:19:07.322] [] LPS.APS 应用程序启动中...
+[2026-11-07 11:19:07.322] [] ========================================
+[2026-11-07 11:19:08.303] [] LPS.APS 应用程序启动完成
+[2026-11-07 11:19:08.395] [Microsoft.Hosting.Lifetime] Now listening on: http://localhost:5163
+[2026-11-07 11:19:08.405] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-11-07 11:19:08.405] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-11-07 11:19:08.406] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-11-07 11:19:16.603] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-11-07 11:19:16.794] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-11-07 11:19:17.388] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-11-07 11:19:17.855] [LPS.APS.Web.Controllers.OrderQueryController] Failed to get order summary
+Microsoft.Data.SqlClient.SqlException (0x80131904): 由于此查询中定义了提示，查询处理器未能生成查询计划。请重新提交查询，并且不要在查询中指定任何提示，也不要使用 SET FORCEPLAN。
+   at Microsoft.Data.SqlClient.SqlCommand.<>c.<ExecuteDbDataReaderAsync>b__195_0(Task`1 result)
+   at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Dapper.SqlMapper.QueryRowAsync[T](IDbConnection cnn, Row row, Type effectiveType, CommandDefinition command) in /_/Dapper/SqlMapper.Async.cs:line 489
+   at LPS.APS.Engine.Data.DatabaseConnectionManager.QueryFirstOrDefaultAsync[T](String sql, Object parameters, CommandType commandType, DatabaseId db, Nullable`1 commandTimeout) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Data\DatabaseConnectionManager.cs:line 224
+   at LPS.APS.BusinessRules.Repositories.OrderQueryRepository.GetSummaryAsync(Int32 planVersionId, IReadOnlySet`1 allowedFactories, IReadOnlySet`1 allowedDomains, CancellationToken ct) in D:\AIProjs\gitprojs\lpscode\LPS.APS.BusinessRules\Repositories\OrderQueryRepository.cs:line 366
+   at LPS.APS.BusinessRules.Services.OrderQueryService.GetSummaryAsync(Int32 planVersionId, IReadOnlySet`1 allowedFactories, IReadOnlySet`1 allowedDomains, CancellationToken ct) in D:\AIProjs\gitprojs\lpscode\LPS.APS.BusinessRules\Services\OrderQueryService.cs:line 81
+   at LPS.APS.Web.Controllers.OrderQueryController.GetSummary(Int32 planVersionId, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Controllers\OrderQueryController.cs:line 155
+ClientConnectionId:ef434637-b2e6-46f8-8801-691647c80c63
+Error Number:8622,State:1,Class:16
+[2026-11-07 11:27:51.763] [] ========================================
+[2026-11-07 11:27:51.795] [] LPS.APS 应用程序启动中...
+[2026-11-07 11:27:51.795] [] ========================================
+[2026-11-07 11:27:52.869] [] LPS.APS 应用程序启动完成
+[2026-11-07 11:27:52.961] [Microsoft.Hosting.Lifetime] Now listening on: http://localhost:5163
+[2026-11-07 11:27:52.972] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-11-07 11:27:52.973] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-11-07 11:27:52.973] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-11-07 11:28:09.456] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-11-07 11:28:09.641] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-11-07 11:28:10.177] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system

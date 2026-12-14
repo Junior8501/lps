@@ -1,7 +1,7 @@
 namespace LPS.APS.Core.Dto;
 
 /// <summary>
-/// Overview - 当前ACTIVE计划版本信息
+/// Overview - 当前ACTIVE计划版本信息（按 Domain 一行；R1-a：列表元素）
 /// </summary>
 public sealed class OverviewActivePlanDto
 {
@@ -13,6 +13,13 @@ public sealed class OverviewActivePlanDto
 
     /// <summary>DomainKey</summary>
     public string? DomainKey { get; init; }
+
+    /// <summary>
+    /// 版本生命周期状态（R1-a 补充字段）
+    /// 词表以冻结文档为准：BUILDING / CANDIDATE / ACTIVE / ARCHIVED / FAILED（+ 实现子状态 Computing）
+    /// 本端点只返 Status='ACTIVE' 的行，该字段供前端徽章渲染（ACTIVE = 已生效/已采用）
+    /// </summary>
+    public string Status { get; init; } = string.Empty;
 
     /// <summary>计划范围开始</summary>
     public DateTime PlanHorizonStart { get; init; }
@@ -34,36 +41,10 @@ public sealed class OverviewActivePlanDto
 
     /// <summary>创建时间</summary>
     public DateTime CreatedAt { get; init; }
-}
 
-/// <summary>
-/// Overview - 任务状态摘要
-/// </summary>
-public sealed class OverviewTaskSummaryDto
-{
-    /// <summary>PlanVersionId</summary>
-    public int PlanVersionId { get; init; }
-
-    /// <summary>总任务数</summary>
-    public int TotalTasks { get; init; }
-
-    /// <summary>On-time（按时完成）</summary>
-    public int OnTimeCount { get; init; }
-
-    /// <summary>Delayed（延期）</summary>
-    public int DelayedCount { get; init; }
-
-    /// <summary>Risk（风险）</summary>
-    public int RiskCount { get; init; }
-
-    /// <summary>Unscheduled（未排程）</summary>
-    public int UnscheduledCount { get; init; }
-
-    /// <summary>Estimated-only（仅估算，非正式承诺）</summary>
-    public int EstimatedOnlyCount { get; init; }
-
-    /// <summary>其他状态</summary>
-    public int OtherCount { get; init; }
+    /// <summary>12-11 P10-R2：数据截止时刻（源=来源 ScheduleRun.DataCutoffTime 经 LEFT JOIN；
+    /// 无来源 Run ⇒ null 整键省略，B10 口径）。JSON: dataCutoffTime。</summary>
+    public DateTime? DataCutoffTime { get; init; }
 }
 
 /// <summary>
@@ -92,8 +73,38 @@ public sealed class OverviewResourceBottleneckDto
     /// <summary>负荷率（实际工时/可用工时，>1为过载）</summary>
     public decimal? UtilizationRate { get; init; }
 
-    /// <summary>是否Bottleneck</summary>
-    public bool IsBottleneck { get; init; }
+    /// <summary>
+    /// 是否瓶颈。<c>true</c>=判定为瓶颈；<c>false</c>=判定为非瓶颈；<c>null</c>=未判定。
+    /// ⚠️ Bottleneck 判定应由 2号位 正式 Query 提供，5号位不做二次计算；当前无数据源 ⇒
+    /// SQL 返回 <c>CAST(NULL AS BIT)</c>，叠加 WhenWritingNull ⇒ **键不出现**（与 UtilizationRate 同型，诚实表达"未判定"）。
+    /// 原 `bool` + `0 AS IsBottleneck` 会把"未判定"谎报成"判定为否"（4号位 10-19 C2-a，同 MesEligible 修法）。
+    /// C2-b（availableHours/plannedHours/loadRate 完整负荷率契约）待 Calendar 事实源排期。JSON: isBottleneck
+    /// </summary>
+    public bool? IsBottleneck { get; init; }
+
+    /// <summary>
+    /// 不可用窗口（R6，2026-10-16 定：口径 = **本级 OFF**）
+    /// 来源：资源级日历 `ResourceCalendarSlot.AvailableFlag = 0`（该设备明确停机时段），
+    /// 限定在该 PlanVersion 的计划范围内。无 OFF 行时为空数组（非 null）。
+    /// 注意：**不含**部门级/工厂级的继承 OFF（"三级合并 OFF"口径另议）。
+    /// </summary>
+    public List<OverviewUnavailableWindowDto> UnavailableWindows { get; init; } = new();
+}
+
+/// <summary>
+/// Overview - 资源不可用窗口（R6）
+/// 形状对齐 4号位 `ResourceSummaryItem.unavailableWindows`（from/to），并附 reason（原窗口 Remark）
+/// </summary>
+public sealed class OverviewUnavailableWindowDto
+{
+    /// <summary>窗口开始（含）</summary>
+    public DateTime From { get; init; }
+
+    /// <summary>窗口结束（不含）</summary>
+    public DateTime To { get; init; }
+
+    /// <summary>不可用原因（ResourceCalendarSlot.Remark，可空）</summary>
+    public string? Reason { get; init; }
 }
 
 /// <summary>
@@ -109,7 +120,9 @@ public sealed class OverviewCandidateSummaryDto
 }
 
 /// <summary>
-/// Candidate简要信息
+/// Candidate简要信息（candidate-summary 列表项，仅候选元信息）
+/// 注意：Base vs Candidate 差集/Diff 统一由 3号位 ScheduleQueryService.GetCandidateComparisonAsync 提供，
+/// 5号位 Overview 列表示不重复计算，也不在列表项内承载 diff/平均完成时间等统计字段。
 /// </summary>
 public sealed class CandidateBriefDto
 {
@@ -127,4 +140,71 @@ public sealed class CandidateBriefDto
 
     /// <summary>创建人</summary>
     public string? CreatedByUserName { get; init; }
+
+    /// <summary>候选版本状态（PlanVersion.Status）</summary>
+    public string? Status { get; init; }
+
+    /// <summary>候选来源 ScheduleRunId</summary>
+    public int? SourceScheduleRunId { get; init; }
+
+    /// <summary>候选来源 RunType</summary>
+    public string? RunType { get; init; }
+
+    /// <summary>候选冻结的 Base 计划版本（P0-04：ScheduleRun.BasePlanVersionId 权威落盘）</summary>
+    public int? BasePlanVersionId { get; init; }
+
+    /// <summary>Base 版本编码（列表不露内部 ID 的展示口径；BasePlanVersionId 为 NULL → null）。JSON: baseVersionCode</summary>
+    public string? BaseVersionCode { get; init; }
+
+    /// <summary>Base 是否仍为当前 Domain ACTIVE（§12.3 激活红线前置校验）</summary>
+    public bool CanActivate { get; init; }
+
+    // ─── 以下 5 项为 ScopeJson(SchemaVersion=2) 投影（13 v1.8 §五；4号位 10-19 字段请求）───
+    // 统一 null 语义：ScopeJson 为 NULL（夹具/老 Run）或反序列化失败 → 五项全 null、键整键省略。
+    // 「没有载荷」与「载荷里计数为 0」是两种事实，消费方用 ==null 判前者，禁按 0 兜底。
+
+    /// <summary>业务触发类型（ScopeJsonV2.Trigger 八码枚举名原样透出，如 DOMAIN_MANUAL_RESCHEDULE）。JSON: businessTriggerType</summary>
+    public string? BusinessTriggerType { get; init; }
+
+    /// <summary>优先级模式（null=该触发本就不走优先级模式，如 DOMAIN_MANUAL_RESCHEDULE；**不兜底 NORMAL**）。JSON: priorityMode</summary>
+    public string? PriorityMode { get; init; }
+
+    /// <summary>订单目标数（契约本身已去重唯一）。JSON: orderTargetCount</summary>
+    public int? OrderTargetCount { get; init; }
+
+    /// <summary>任务目标数。JSON: taskTargetCount</summary>
+    public int? TaskTargetCount { get; init; }
+
+    /// <summary>变更资源个数（ChangedResourceIds **去重后**计数——资源数非任务数，勿与 TaskChangeSummary.ResourceChanged 混用）。JSON: changedResourceCount</summary>
+    public int? ChangedResourceCount { get; init; }
+
+    /// <summary>候选失败原因（=ScheduleRun.errorMessage 原样投影，可读原因；FAILED 候选必有值，CANDIDATE 正常为 null）。JSON: errorMessage</summary>
+    public string? ErrorMessage { get; init; }
+}
+
+/// <summary>
+/// 某计划版本实际涉及的对象级业务维度去重集合（R11-3b 三维 Scope 最小整改·对象级，0号位 裁决 v1.1）。
+/// 承载接口 <c>IOverviewQueryRepository.GetPlanVersionObjectScopeDimensionsAsync</c> 的返回值——
+/// 供激活/发布前按「真实变更范围」复核的对象级权限裁判（3号位 RunLifecycleService）取数。
+/// 命名空间 LPS.APS.Core.Dto；字段为 Id 值（调用方经主档换算 Code 后逐值 EnsureInScope）。
+/// </summary>
+public sealed class PlanVersionObjectScopeDimensions
+{
+    /// <summary>工厂主键去重集合（Order.FactoryId，主体计划厂）。不含 Pegging 引用外厂只读 Supply。</summary>
+    public IReadOnlyList<int> FactoryIds { get; init; } = [];
+
+    /// <summary>产品族主键去重集合（Order.ProductFamilyId）。</summary>
+    public IReadOnlyList<int> ProductFamilyIds { get; init; } = [];
+
+    /// <summary>
+    /// 生产部门主键去重集合（Task.ProductionDepartmentId，v5.0 真实生产部门）。
+    /// 语义：该列 DDL 可空（历史兼容）；NULL 部门 Task 不入本集合，其数量由 <see cref="NullDepartmentTaskCount"/> 单独回传。
+    /// </summary>
+    public IReadOnlyList<int> DepartmentIds { get; init; } = [];
+
+    /// <summary>
+    /// 该版本中 <c>ProductionDepartmentId</c> 为 NULL 的 Task 计数（历史数据可能逃过部门维度判定）。
+    /// 调用方据此记 Warning 或拒绝（本实现取 Warning，不静默）；0 表全非空、部门维度判定无漏检。
+    /// </summary>
+    public int NullDepartmentTaskCount { get; init; }
 }

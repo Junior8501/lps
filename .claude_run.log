@@ -1,0 +1,27 @@
+Using launch settings from LPS.APS.Web\Properties\launchSettings.json...
+[2026-10-19 10:57:51.478 INF] 
+    ========================================
+[2026-10-19 10:57:51.521 INF] 
+    LPS.APS 应用程序启动中...
+[2026-10-19 10:57:51.522 INF] 
+    ========================================
+[2026-10-19 10:57:52.553 INF] 
+    LPS.APS 应用程序启动完成
+[2026-10-19 10:57:52.558 DBG] Microsoft.Extensions.Hosting.Internal.Host
+    Hosting starting
+[2026-10-19 10:57:52.650 INF] Microsoft.Hosting.Lifetime
+    Now listening on: http://127.0.0.1:5050
+[2026-10-19 10:57:52.660 INF] Microsoft.Hosting.Lifetime
+    Application started. Press Ctrl+C to shut down.
+[2026-10-19 10:57:52.660 INF] Microsoft.Hosting.Lifetime
+    Hosting environment: Development
+[2026-10-19 10:57:52.661 INF] Microsoft.Hosting.Lifetime
+    Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-19 10:57:52.661 DBG] Microsoft.Extensions.Hosting.Internal.Host
+    Hosting started
+[2026-10-19 10:58:12.805 WRN] Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware
+    Failed to determine the https port for redirect.
+[2026-10-19 10:58:46.955 INF] LPS.APS.Engine.Services.Auth.AuthService
+    登录尝试: UserCode=__probe_no_such__
+[2026-10-19 10:58:46.960 WRN] LPS.APS.Engine.Services.Auth.AuthService
+    登录失败: 用户不存在 UserCode=__probe_no_such__

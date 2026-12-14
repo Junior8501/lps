@@ -22,7 +22,7 @@ public class PublishedVersionAndStrategyProfileDiffTests
     private readonly Mock<IParameterSetVersionRepository> _parameterSetRepo = new();
     private readonly Mock<IStrategyProfileRepository> _strategyProfileRepo = new();
     private readonly Mock<IStrategyProfileVersionRepository> _strategyProfileVersionRepo = new();
-    private readonly Mock<IGovernanceAuditLogRepository> _auditRepo = new();
+    private readonly Mock<IAuditLogRepository> _auditRepo = new();
     private readonly GovernanceVersionService _service;
 
     public PublishedVersionAndStrategyProfileDiffTests()
@@ -47,8 +47,8 @@ public class PublishedVersionAndStrategyProfileDiffTests
             {
                 Id = 1, RuleSetId = 10, VersionCode = "V1",
                 Status = GovernanceVersionStatus.Published,
-                EffectiveFrom = DateTime.UtcNow.AddDays(-1),
-                EffectiveTo = DateTime.UtcNow.AddDays(1),
+                EffectiveFrom = DateTime.Now.AddDays(-1),
+                EffectiveTo = DateTime.Now.AddDays(1),
                 ContentSnapshotJson = SnapshotWithDemandPriority()
             }
         };
@@ -110,14 +110,14 @@ public class PublishedVersionAndStrategyProfileDiffTests
             {
                 Id = 1, RuleSetId = 10, VersionCode = "V1",
                 Status = GovernanceVersionStatus.Published,
-                EffectiveTo = DateTime.UtcNow.AddDays(-1)     // 已过期
+                EffectiveTo = DateTime.Now.AddDays(-1)     // 已过期
             },
             new()
             {
                 Id = 2, RuleSetId = 10, VersionCode = "V2",
                 Status = GovernanceVersionStatus.Published,
-                EffectiveFrom = DateTime.UtcNow.AddDays(-1),
-                EffectiveTo = DateTime.UtcNow.AddDays(1)
+                EffectiveFrom = DateTime.Now.AddDays(-1),
+                EffectiveTo = DateTime.Now.AddDays(1)
             }
         };
         _ruleSetRepo.Setup(r => r.GetByRuleSetIdAsync(10, It.IsAny<CancellationToken>())).ReturnsAsync(versions);
@@ -142,10 +142,11 @@ public class PublishedVersionAndStrategyProfileDiffTests
             {
                 Id = 5, ParameterSetId = 20, VersionCode = "P1",
                 Status = GovernanceVersionStatus.Published,
-                ContentSnapshotJson = SnapshotWithLock()
+                // 方案 A（2026-10-16）：仓储 DB 侧 OPENJSON 已提取 Lock 块，mock 返回「已提取」实体
+                LockJson = """{"Trigger":{"UseRemainingTimeThreshold":false,"ProtectDelayed":true},"Sticky":{}}"""
             }
         };
-        _parameterSetRepo.Setup(r => r.GetByParameterSetIdAsync(20, It.IsAny<CancellationToken>())).ReturnsAsync(versions);
+        _parameterSetRepo.Setup(r => r.GetDetailByParameterSetIdAsync(20, It.IsAny<CancellationToken>())).ReturnsAsync(versions);
 
         // Act
         var result = await _service.GetPublishedParameterSetVersionAsync(20, CancellationToken.None);

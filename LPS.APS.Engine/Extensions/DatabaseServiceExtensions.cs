@@ -4,6 +4,8 @@ using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
 using LPS.APS.Engine.Data;
 using LPS.APS.Engine.Configuration;
+using LPS.APS.Core.Extensions;
+using LPS.APS.Core.Interfaces;
 
 namespace LPS.APS.Engine.Extensions;
 
@@ -44,15 +46,26 @@ public static class DatabaseServiceExtensions
         services.Scan(scan => scan
             .FromAssemblyOf<DatabaseConnectionManager>()
                 // 注册 Auth 仓储（APS 侧走 Dapper + Services，无仓储层）
-                .AddClasses(classes => classes.InNamespaces(
-                    "LPS.APS.Engine.Repositories.Auth",
-                    "LPS.APS.Engine.Repositories.Pegging"))
+                .AddClasses(classes => classes
+                    .InNamespaces(
+                        "LPS.APS.Engine.Repositories.Auth",
+                        "LPS.APS.Engine.Repositories.Pegging")
+                    // 嵌套／异常／record 排除：record 天生实现 IEquatable<T>，会被 AsImplementedInterfaces
+                    // 当服务注册，ValidateOnBuild 因构造参数无法解析而启动失败
+                    // （2026-10-17 BomNightBatchResolver.PushRecord／Resolution 即因此致启动失败）。
+                    .Where(t => ServiceScanFilters.IsServiceCandidate(t)))
                 .AsImplementedInterfaces()
                 .WithScopedLifetime()
                 // 注册所有服务（IERPOrderSyncService → ERPOrderSyncService 等）
-                .AddClasses(classes => classes.InNamespaces(
-                    "LPS.APS.Engine.Services.Sync",
-                    "LPS.APS.Engine.Services.Auth"))
+                .AddClasses(classes => classes
+                    .InNamespaces(
+                        "LPS.APS.Engine.Services.Sync",
+                        "LPS.APS.Engine.Services.Auth"
+                        // 2026-11-26 停用：保留期改由 SQL 侧 `sp_PvRetentionCycle` ＋ Agent 作业承担，
+                        //   C# `RetentionMaintenanceService` 整条链路不再注册（该类已无任何调用方）。
+                        // "LPS.APS.Engine.Services.Maintenance"
+                        )
+                    .Where(t => ServiceScanFilters.IsServiceCandidate(t)))
                 .AsImplementedInterfaces()
                 .WithScopedLifetime()
         );
@@ -68,7 +81,8 @@ public static class DatabaseServiceExtensions
         services.AddHealthChecks()
             .AddCheck<DatabaseHealthCheck>("database-aps")
             .AddCheck<OdsDatabaseHealthCheck>("database-ods")
-            .AddCheck<AuthDatabaseHealthCheck>("database-auth");
+            .AddCheck<AuthDatabaseHealthCheck>("database-auth")
+            .AddCheck<PermissionBaselineHealthCheck>("permission-baseline");
 
         return services;
     }
@@ -217,6 +231,39 @@ public class AuthDatabaseHealthCheck : Microsoft.Extensions.Diagnostics.HealthCh
         catch (Exception ex)
         {
             return Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Unhealthy("Auth权限库健康检查异常", ex);
+        }
+    }
+}
+
+/// <summary>
+/// 权限基线健康检查（P1-06，3号位）：校验 APS_Auth.Permission 表与代码侧 V1 功能权限码对齐。
+/// 权限基线未对齐（缺失任一 V1 功能权限码）时返回 Unhealthy，配合 /health 门禁使部署「不可验收」。
+/// </summary>
+public class PermissionBaselineHealthCheck : Microsoft.Extensions.Diagnostics.HealthChecks.IHealthCheck
+{
+    private readonly IPermissionSeedService _seedService;
+
+    public PermissionBaselineHealthCheck(IPermissionSeedService seedService)
+    {
+        _seedService = seedService ?? throw new ArgumentNullException(nameof(seedService));
+    }
+
+    public async Task<Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult> CheckHealthAsync(
+        Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckContext context,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var missing = await _seedService.FindMissingPermissionCodesAsync(cancellationToken);
+
+            return missing.Count == 0
+                ? Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Healthy("权限基线已对齐（代码侧 V1 功能权限码全部落库）")
+                : Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Unhealthy(
+                    $"权限基线未对齐，缺失 {missing.Count} 个功能权限码：{string.Join(", ", missing)}");
+        }
+        catch (Exception ex)
+        {
+            return Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Unhealthy("权限基线健康检查异常（无法确认权限基线对齐）", ex);
         }
     }
 }

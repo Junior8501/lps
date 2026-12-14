@@ -14,6 +14,14 @@ public class ParameterSetVersion
     public long ParameterSetId { get; set; }
     public string VersionCode { get; set; } = string.Empty;
     public string Status { get; set; } = GovernanceVersionStatus.Draft;
+
+    /// <summary>
+    /// 默认版本标记（D-3 默认版本承载，2026-10-17）：同族（ParameterSetId）至多一个 PUBLISHED 且 IsDefault=1
+    /// （过滤唯一索引 UQ_ParameterSetVersion_DefaultPublished 保证，模板=SPV UQ_StrategyProfileVersion_DefaultPublished）。
+    /// 属治理元数据，不随 Create/Update 直写（C-7 已强制 Create=false、Update 冻结既有值），只能经显式 SetDefault 置位。
+    /// </summary>
+    public bool IsDefault { get; set; }
+
     public DateTime? EffectiveFrom { get; set; }
     public DateTime? EffectiveTo { get; set; }
     public DateTime? PublishedAt { get; set; }
@@ -37,6 +45,13 @@ public class ParameterSetVersion
 
     /// <summary>Candidate 技术 Guardrail 块 JSON（Normal/Soft/Hard Ms、Repair/Propagation、ResourceTopN 等；发布装配中间态；经 ContentSnapshotJson 落库）</summary>
     public string? CandidateGuardrailJson { get; set; }
+
+    /// <summary>
+    /// 跨厂LT 标准参数块 JSON（6 号顶层子块，同五主题；经 ContentSnapshotJson 落库）。
+    /// 3号位 2026-11-17 回执更正：跨厂LT 与五主题走同一通用参数集版本接口读/写（非专属端点）。
+    /// `GetDetailByIdAsync` 投影读回；`EnsureParameterSetNormalized` 作为普通子块纳入归一化。
+    /// </summary>
+    public string? CrossFactoryLeadTimeRulesJson { get; set; }
 
     /// <summary>
     /// 发布内容快照 JSON（方案 A 落点，契约 §6.10.5；DDL 由 2号位 按变更申请执行）

@@ -1,4 +1,5 @@
 using LPS.APS.Core.DTOs.Governance;
+using LPS.APS.Core.Dto;
 using RuleSetVersion = LPS.APS.Core.Entities.APS.RuleSetVersion;
 using ParameterSetVersion = LPS.APS.Core.Entities.APS.ParameterSetVersion;
 using StrategyProfileVersion = LPS.APS.Core.Entities.APS.StrategyProfileVersion;
@@ -19,10 +20,10 @@ namespace LPS.APS.Core.Interfaces;
 public interface IGovernanceVersionService
 {
     /// <summary>发布规则集版本（DRAFT/SUBMITTED/APPROVED → PUBLISHED；已 PUBLISHED 拒绝）。G10：changeReason 记录于审计日志（版本表无 Remarks 列）。</summary>
-    Task PublishRuleSetVersionAsync(long ruleSetVersionId, string? publishedBy, CancellationToken ct = default, string? changeReason = null);
+    Task PublishRuleSetVersionAsync(long ruleSetVersionId, string? publishedBy, int actorUserId, CancellationToken ct = default, string? changeReason = null);
 
     /// <summary>发布参数集版本（DRAFT/SUBMITTED/APPROVED → PUBLISHED；已 PUBLISHED 拒绝）。G10：changeReason 记录于审计日志（版本表无 Remarks 列）。</summary>
-    Task PublishParameterSetVersionAsync(long parameterSetVersionId, string? publishedBy, CancellationToken ct = default, string? changeReason = null);
+    Task PublishParameterSetVersionAsync(long parameterSetVersionId, string? publishedBy, int actorUserId, CancellationToken ct = default, string? changeReason = null);
 
     /// <summary>对比两个规则集版本的差异（阶段 A-8：版本溯源）</summary>
     Task<VersionDiffResult> CompareRuleSetVersionsAsync(long sourceVersionId, long targetVersionId, CancellationToken ct = default);
@@ -32,6 +33,29 @@ public interface IGovernanceVersionService
 
     /// <summary>对比两个策略包版本的差异（G5/D3：3-4联调；V1 可后置，4号位策略包对比页）</summary>
     Task<VersionDiffResult> CompareStrategyProfileVersionsAsync(long sourceVersionId, long targetVersionId, CancellationToken ct = default);
+
+    /// <summary>
+    /// 策略包版本<b>富对比</b>（S12：06 §6.4.1「版本富对比（H1）」；0号位 VG-004 定 06 为准）。
+    /// </summary>
+    /// <remarks>
+    /// 开发者：3号位。<b>新增成员，不修改 <see cref="CompareStrategyProfileVersionsAsync"/> 既有签名（红线 #5）</b>。
+    /// <para>
+    /// 与字段级 diff 的差别：富对比额外给出<b>双方版本概要</b>、<b>组合载体绑定差异</b>、<b>变更汇总计数</b>，
+    /// 字段明细与 diff <b>同口径同结构</b>（复用 <see cref="FieldDiff"/>），不存在第二套判等规则。
+    /// </para>
+    /// <para>
+    /// 参数方向与 <c>plan-version/{a}/compare-with/{b}</c> 同序：compareVersionId 为 a（对比方）、
+    /// baseVersionId 为 b（基准方）。版本不存在抛 <see cref="KeyNotFoundException"/>；绑定 Id 查不到的
+    /// 版本编码返回 <c>null</c>（绑定 Id 为准，不判对比失败）。
+    /// </para>
+    /// </remarks>
+    /// <param name="baseVersionId">基准方版本 Id（路径次段 b）</param>
+    /// <param name="compareVersionId">对比方版本 Id（路径首段 a）</param>
+    /// <param name="ct">取消令牌</param>
+    Task<StrategyProfileVersionComparisonDto> CompareStrategyProfileVersionRichAsync(
+        long baseVersionId,
+        long compareVersionId,
+        CancellationToken ct = default);
 
     /// <summary>校验规则集版本是否可发布（阶段 A-5：发布前完整校验）</summary>
     Task<PublishValidationResult> ValidateRuleSetVersionForPublishAsync(long ruleSetVersionId, CancellationToken ct = default);
@@ -52,18 +76,51 @@ public interface IGovernanceVersionService
     /// IsDefault=1 时：先清同 Profile 其他默认（ClearDefaultFlagAsync）再置位，避免 UQ_StrategyProfileVersion_DefaultPublished 冲突。
     /// G10：changeReason 记录于审计日志（版本表无 Remarks 列）。
     /// </summary>
-    Task PublishStrategyProfileVersionAsync(long strategyProfileVersionId, string? publishedBy, CancellationToken ct = default, string? changeReason = null);
+    Task PublishStrategyProfileVersionAsync(long strategyProfileVersionId, string? publishedBy, int actorUserId, CancellationToken ct = default, string? changeReason = null);
 
     // ==================== G2：版本停用（3-4联调；Retired↔DISABLED 语义映射 §8.4） ====================
 
     /// <summary>停用规则集版本（SUBMITTED/APPROVED/PUBLISHED → DISABLED；DISABLED/ARCHIVED 拒绝；DRAFT 不可停用）。reason 记录于审计日志。</summary>
-    Task DisableRuleSetVersionAsync(long ruleSetVersionId, string? operatedBy, string? reason = null, CancellationToken ct = default);
+    Task DisableRuleSetVersionAsync(long ruleSetVersionId, string? operatedBy, int actorUserId, string? reason = null, CancellationToken ct = default);
 
     /// <summary>停用参数集版本（SUBMITTED/APPROVED/PUBLISHED → DISABLED；DISABLED/ARCHIVED 拒绝；DRAFT 不可停用）。reason 记录于审计日志。</summary>
-    Task DisableParameterSetVersionAsync(long parameterSetVersionId, string? operatedBy, string? reason = null, CancellationToken ct = default);
+    Task DisableParameterSetVersionAsync(long parameterSetVersionId, string? operatedBy, int actorUserId, string? reason = null, CancellationToken ct = default);
 
     /// <summary>停用策略包版本（SUBMITTED/APPROVED/PUBLISHED → DISABLED；DISABLED/ARCHIVED 拒绝；DRAFT 不可停用）。reason 记录于审计日志。</summary>
-    Task DisableStrategyProfileVersionAsync(long strategyProfileVersionId, string? operatedBy, string? reason = null, CancellationToken ct = default);
+    Task DisableStrategyProfileVersionAsync(long strategyProfileVersionId, string? operatedBy, int actorUserId, string? reason = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// 设置策略包版本为同族默认（C-7 §9.2 显式治理操作，2026-10-17）：默认标记 IsDefault 属治理元数据，
+    /// 不随 Create/Update 直写（C-7 已强制 Create IsDefault=false、Update 冻结既有值），只能经本显式操作置位。
+    /// 语义：目标版本须为 PUBLISHED（D-3「默认版本=已发布版本」定义），置位前先 ClearDefaultFlagAsync 清同 Profile
+    /// 其它默认（避免 UQ_StrategyProfileVersion_DefaultPublished 冲突，镜像 Publish/Disable 既有关联操作）；
+    /// 审计默认设置操作。
+    /// </summary>
+    Task SetDefaultStrategyProfileVersionAsync(long strategyProfileVersionId, string? operatedBy, int actorUserId, CancellationToken ct = default);
+
+    /// <summary>
+    /// 设置规则集版本为同族（RuleSetId）默认（D-3 默认版本承载，2026-10-17，镜像 SPV）：
+    /// 目标须已 PUBLISHED；原子切换（仓储事务「清同族其它 + 置目标」），审计 ActionCode=SetDefault/EntityType=RuleSetVersion。
+    /// </summary>
+    Task SetDefaultRuleSetVersionAsync(long ruleSetVersionId, string? operatedBy, int actorUserId, CancellationToken ct = default);
+
+    /// <summary>
+    /// 设置参数集版本为同族（ParameterSetId）默认（D-3 默认版本承载，2026-10-17，镜像 SPV）：
+    /// 目标须已 PUBLISHED；原子切换（仓储事务「清同族其它 + 置目标」），审计 ActionCode=SetDefault/EntityType=ParameterSetVersion。
+    /// </summary>
+    Task SetDefaultParameterSetVersionAsync(long parameterSetVersionId, string? operatedBy, int actorUserId, CancellationToken ct = default);
+
+    /// <summary>
+    /// 读侧默认解析：规则集同族当前有效、无歧义的 PUBLISHED 默认版本（D-3，2026-10-17）；
+    /// 按生效窗过滤；0→null、1→返回、&gt;1→抛歧义（不发随机取，红线 #4）。
+    /// </summary>
+    Task<RuleSetVersion?> ResolveDefaultRuleSetVersionAsync(long ruleSetId, DateTime? asOf = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// 读侧默认解析：参数集同族当前有效、无歧义的 PUBLISHED 默认版本（D-3，2026-10-17）；
+    /// 按生效窗过滤；0→null、1→返回、&gt;1→抛歧义（不发随机取，红线 #4）。
+    /// </summary>
+    Task<ParameterSetVersion?> ResolveDefaultParameterSetVersionAsync(long parameterSetId, DateTime? asOf = null, CancellationToken ct = default);
 
     /// <summary>
     /// 解析当前有效默认 PUBLISHED 策略包版本（P0-06：跨号位冻结语义，C2-3）
@@ -94,31 +151,41 @@ public interface IGovernanceVersionService
     /// 状态只能经 Submit/Approve/Publish 流转，Create 不可直提 PUBLISHED）。
     /// P0-01：DRAFT 阶段编辑的 DemandPriorityJson（内存/API 字段）由服务层归一化写入 ContentSnapshotJson，
     /// 真实持久化载体唯一为 ContentSnapshotJson；治理字段（Published/Approved）一律置空，由后续流转写入。
+    /// P1-04：Create 写审计（ActionCode=Create）并前置审计预检（fail-before-write）。
     /// </summary>
-    Task<RuleSetVersion> CreateRuleSetVersionAsync(RuleSetVersion version, string? createdBy, CancellationToken ct = default);
+    Task<RuleSetVersion> CreateRuleSetVersionAsync(RuleSetVersion version, string? createdBy, int actorUserId, CancellationToken ct = default);
 
     /// <summary>
     /// 更新规则集版本（P0-02：状态机约束——已 PUBLISHED 不可原地修改抛异常；DISABLED/ARCHIVED 不可改；
     /// 入参 Status/治理字段一律被忽略，保持现有记录值，禁止越权改状态）。
     /// P0-01：DRAFT 编辑内容统一归一化到 ContentSnapshotJson 后持久化。
+    /// P1-04：Update 写审计（ActionCode=Update）并前置审计预检（fail-before-write）。
     /// </summary>
-    Task UpdateRuleSetVersionAsync(long ruleSetVersionId, RuleSetVersion version, CancellationToken ct = default);
+    Task UpdateRuleSetVersionAsync(long ruleSetVersionId, RuleSetVersion version, int actorUserId, CancellationToken ct = default);
 
     /// <summary>获取规则集版本详情（P0-01：从 ContentSnapshotJson 投影回 DemandPriorityJson 内存字段，前端 API 兼容）</summary>
     Task<RuleSetVersion?> GetRuleSetVersionAsync(long ruleSetVersionId, CancellationToken ct = default);
 
-    /// <summary>创建参数集版本（P0-02：强制 DRAFT；P0-01：五主题 JSON 归一化到 ContentSnapshotJson 持久化）</summary>
-    Task<ParameterSetVersion> CreateParameterSetVersionAsync(ParameterSetVersion version, string? createdBy, CancellationToken ct = default);
+    /// <summary>创建参数集版本（P0-02：强制 DRAFT；P0-01：五主题 JSON 归一化到 ContentSnapshotJson 持久化；P1-04：Create 审计+预检）</summary>
+    Task<ParameterSetVersion> CreateParameterSetVersionAsync(ParameterSetVersion version, string? createdBy, int actorUserId, CancellationToken ct = default);
 
-    /// <summary>更新参数集版本（P0-02：PUBLISHED/DISABLED/ARCHIVED 拒绝；Status/治理字段冻结；P0-01：内容归一化）</summary>
-    Task UpdateParameterSetVersionAsync(long parameterSetVersionId, ParameterSetVersion version, CancellationToken ct = default);
+    /// <summary>更新参数集版本（P0-02：PUBLISHED/DISABLED/ARCHIVED 拒绝；Status/治理字段冻结；P0-01：内容归一化；P1-04：Update 审计+预检）</summary>
+    Task UpdateParameterSetVersionAsync(long parameterSetVersionId, ParameterSetVersion version, int actorUserId, CancellationToken ct = default);
+
+    /// <summary>
+    /// 写入参数集版本 Stage 固定交接等待规则（R05 治理写面补全，2026-11-02）。
+    /// <paramref name="rulesJson"/> 为规则数组 JSON 文本；服务内以本块专用选项反序列化（含枚举字符串转换器，
+    /// 不依赖 Web 全局无枚举转换器的选项）。仅 DRAFT/SUBMITTED/APPROVED 可改；写前校验 + P1-04 审计；
+    /// 空列表 = 删除该键（C9）。
+    /// </summary>
+    Task SaveStageHandoffWaitRulesAsync(long parameterSetVersionId, string? rulesJson, string? actorUserCode, int actorUserId, CancellationToken ct = default);
 
     /// <summary>获取参数集版本详情（P0-01：ContentSnapshotJson 五子块投影回五主题 JSON 内存字段）</summary>
     Task<ParameterSetVersion?> GetParameterSetVersionAsync(long parameterSetVersionId, CancellationToken ct = default);
 
-    /// <summary>创建策略包版本（P0-02：强制 DRAFT；治理字段置空）</summary>
-    Task<StrategyProfileVersion> CreateStrategyProfileVersionAsync(StrategyProfileVersion version, string? createdBy, CancellationToken ct = default);
+    /// <summary>创建策略包版本（P0-02：强制 DRAFT；治理字段置空；P1-04：Create 审计+预检）</summary>
+    Task<StrategyProfileVersion> CreateStrategyProfileVersionAsync(StrategyProfileVersion version, string? createdBy, int actorUserId, CancellationToken ct = default);
 
-    /// <summary>更新策略包版本（P0-02：PUBLISHED/DISABLED/ARCHIVED 拒绝；Status/治理字段冻结）</summary>
-    Task UpdateStrategyProfileVersionAsync(long strategyProfileVersionId, StrategyProfileVersion version, CancellationToken ct = default);
+    /// <summary>更新策略包版本（P0-02：PUBLISHED/DISABLED/ARCHIVED 拒绝；Status/治理字段冻结；P1-04：Update 审计+预检）</summary>
+    Task UpdateStrategyProfileVersionAsync(long strategyProfileVersionId, StrategyProfileVersion version, int actorUserId, CancellationToken ct = default);
 }

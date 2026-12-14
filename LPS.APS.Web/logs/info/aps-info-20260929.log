@@ -1,0 +1,259 @@
+[2026-09-29 09:44:28.860] [] ========================================
+[2026-09-29 09:44:28.897] [] LPS.APS 应用程序启动中...
+[2026-09-29 09:44:28.897] [] ========================================
+[2026-09-29 09:44:30.338] [] LPS.APS 应用程序启动完成
+[2026-09-29 09:44:30.474] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5299
+[2026-09-29 09:44:30.493] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-09-29 09:44:30.493] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-09-29 09:44:30.494] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-09-29 09:44:46.349] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-09-29 09:45:11.709] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-09-29 09:45:12.220] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-09-29 09:45:31.266] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-09-29 09:45:31.304] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-09-29 09:46:09.810] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=pmc
+[2026-09-29 09:46:09.839] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=pmc, Roles=aps.planner
+[2026-09-29 09:46:09.939] [LPS.APS.Web.Controllers.OverviewController] Failed to get active plan
+Microsoft.Data.SqlClient.SqlException (0x80131904): 在应使用条件的上下文(在 ',' 附近)中指定了非布尔类型的表达式。
+   at Microsoft.Data.SqlClient.SqlCommand.<>c.<ExecuteDbDataReaderAsync>b__195_0(Task`1 result)
+   at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Dapper.SqlMapper.QueryAsync[T](IDbConnection cnn, Type effectiveType, CommandDefinition command) in /_/Dapper/SqlMapper.Async.cs:line 434
+   at LPS.APS.Engine.Data.DatabaseConnectionManager.QueryAsync[T](String sql, Object parameters, CommandType commandType, DatabaseId db, Nullable`1 commandTimeout) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Data\DatabaseConnectionManager.cs:line 153
+   at LPS.APS.Application.Services.Query.OverviewQueryRepository.GetActivePlanAsync(String domainKey, CancellationToken ct, IReadOnlySet`1 allowedDomains) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\Query\OverviewQueryRepository.cs:line 45
+   at LPS.APS.Application.Services.Query.OverviewQueryService.GetActivePlanAsync(String domainKey, CancellationToken ct, IReadOnlySet`1 allowedDomains) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\Query\OverviewQueryService.cs:line 28
+   at LPS.APS.Web.Controllers.OverviewController.GetActivePlan(String domainKey, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Controllers\OverviewController.cs:line 67
+ClientConnectionId:9403bc86-3344-4d9a-be7d-608f29e3c35c
+Error Number:4145,State:1,Class:15
+[2026-09-29 09:50:24.772] [] ========================================
+[2026-09-29 09:50:24.806] [] LPS.APS 应用程序启动中...
+[2026-09-29 09:50:24.806] [] ========================================
+[2026-09-29 09:50:25.550] [] LPS.APS 应用程序启动完成
+[2026-09-29 09:50:25.629] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5300
+[2026-09-29 09:50:25.640] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-09-29 09:50:25.640] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-09-29 09:50:25.640] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-09-29 09:51:28.662] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-09-29 09:51:28.794] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=pmc
+[2026-09-29 09:51:29.240] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=pmc, Roles=aps.planner
+[2026-09-29 09:51:29.600] [LPS.APS.Web.Controllers.OverviewController] Failed to get active plan
+Microsoft.Data.SqlClient.SqlException (0x80131904): 在应使用条件的上下文(在 ',' 附近)中指定了非布尔类型的表达式。
+   at Microsoft.Data.SqlClient.SqlCommand.<>c.<ExecuteDbDataReaderAsync>b__195_0(Task`1 result)
+   at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Dapper.SqlMapper.QueryAsync[T](IDbConnection cnn, Type effectiveType, CommandDefinition command) in /_/Dapper/SqlMapper.Async.cs:line 434
+   at LPS.APS.Engine.Data.DatabaseConnectionManager.QueryAsync[T](String sql, Object parameters, CommandType commandType, DatabaseId db, Nullable`1 commandTimeout) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Data\DatabaseConnectionManager.cs:line 153
+   at LPS.APS.Application.Services.Query.OverviewQueryRepository.GetActivePlanAsync(String domainKey, CancellationToken ct, IReadOnlySet`1 allowedDomains) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\Query\OverviewQueryRepository.cs:line 50
+   at LPS.APS.Application.Services.Query.OverviewQueryService.GetActivePlanAsync(String domainKey, CancellationToken ct, IReadOnlySet`1 allowedDomains) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\Query\OverviewQueryService.cs:line 28
+   at LPS.APS.Web.Controllers.OverviewController.GetActivePlan(String domainKey, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Controllers\OverviewController.cs:line 67
+ClientConnectionId:ad17f33d-5ebf-424a-b59d-4b8899e814c9
+Error Number:4145,State:1,Class:15
+[2026-09-29 09:51:29.707] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-09-29 09:51:29.776] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-09-29 09:56:23.089] [] ========================================
+[2026-09-29 09:56:23.120] [] LPS.APS 应用程序启动中...
+[2026-09-29 09:56:23.120] [] ========================================
+[2026-09-29 09:56:23.878] [] LPS.APS 应用程序启动完成
+[2026-09-29 09:56:23.958] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5310
+[2026-09-29 09:56:23.968] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-09-29 09:56:23.968] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-09-29 09:56:23.969] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-09-29 09:57:23.216] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-09-29 09:57:23.349] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=pmc
+[2026-09-29 09:57:23.817] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=pmc, Roles=aps.planner
+[2026-09-29 09:57:24.164] [LPS.APS.Web.Controllers.OverviewController] [DBG-active-plan] domainKey=null allowedDomains=[FAMILY_INJECTION,FAMILY_ASSEMBLY] global=false empty=false
+[2026-09-29 09:57:24.177] [LPS.APS.Web.Controllers.OverviewController] Failed to get active plan
+Microsoft.Data.SqlClient.SqlException (0x80131904): 在应使用条件的上下文(在 ',' 附近)中指定了非布尔类型的表达式。
+   at Microsoft.Data.SqlClient.SqlCommand.<>c.<ExecuteDbDataReaderAsync>b__195_0(Task`1 result)
+   at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Dapper.SqlMapper.QueryAsync[T](IDbConnection cnn, Type effectiveType, CommandDefinition command) in /_/Dapper/SqlMapper.Async.cs:line 434
+   at LPS.APS.Engine.Data.DatabaseConnectionManager.QueryAsync[T](String sql, Object parameters, CommandType commandType, DatabaseId db, Nullable`1 commandTimeout) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Data\DatabaseConnectionManager.cs:line 153
+   at LPS.APS.Application.Services.Query.OverviewQueryRepository.GetActivePlanAsync(String domainKey, CancellationToken ct, IReadOnlySet`1 allowedDomains) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\Query\OverviewQueryRepository.cs:line 50
+   at LPS.APS.Application.Services.Query.OverviewQueryService.GetActivePlanAsync(String domainKey, CancellationToken ct, IReadOnlySet`1 allowedDomains) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\Query\OverviewQueryService.cs:line 28
+   at LPS.APS.Web.Controllers.OverviewController.GetActivePlan(String domainKey, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Controllers\OverviewController.cs:line 70
+ClientConnectionId:39765639-346b-4f83-8283-c03a0d014440
+Error Number:4145,State:1,Class:15
+[2026-09-29 09:58:35.686] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=pmc
+[2026-09-29 09:58:35.761] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=pmc, Roles=aps.planner
+[2026-09-29 09:58:35.831] [LPS.APS.Web.Controllers.OverviewController] [DBG-active-plan] domainKey=null allowedDomains=[FAMILY_INJECTION,FAMILY_ASSEMBLY] global=false empty=false
+[2026-09-29 09:58:35.833] [LPS.APS.Web.Controllers.OverviewController] Failed to get active plan
+Microsoft.Data.SqlClient.SqlException (0x80131904): 在应使用条件的上下文(在 ',' 附近)中指定了非布尔类型的表达式。
+   at Microsoft.Data.SqlClient.SqlCommand.<>c.<ExecuteDbDataReaderAsync>b__195_0(Task`1 result)
+   at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Dapper.SqlMapper.QueryAsync[T](IDbConnection cnn, Type effectiveType, CommandDefinition command) in /_/Dapper/SqlMapper.Async.cs:line 434
+   at LPS.APS.Engine.Data.DatabaseConnectionManager.QueryAsync[T](String sql, Object parameters, CommandType commandType, DatabaseId db, Nullable`1 commandTimeout) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Data\DatabaseConnectionManager.cs:line 153
+   at LPS.APS.Application.Services.Query.OverviewQueryRepository.GetActivePlanAsync(String domainKey, CancellationToken ct, IReadOnlySet`1 allowedDomains) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\Query\OverviewQueryRepository.cs:line 50
+   at LPS.APS.Application.Services.Query.OverviewQueryService.GetActivePlanAsync(String domainKey, CancellationToken ct, IReadOnlySet`1 allowedDomains) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\Query\OverviewQueryService.cs:line 28
+   at LPS.APS.Web.Controllers.OverviewController.GetActivePlan(String domainKey, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Controllers\OverviewController.cs:line 70
+ClientConnectionId:39765639-346b-4f83-8283-c03a0d014440
+Error Number:4145,State:1,Class:15
+[2026-09-29 09:58:35.899] [LPS.APS.Web.Controllers.OverviewController] [DBG-active-plan] domainKey=null allowedDomains=[FAMILY_INJECTION,FAMILY_ASSEMBLY] global=false empty=false
+[2026-09-29 09:58:35.901] [LPS.APS.Web.Controllers.OverviewController] Failed to get active plan
+Microsoft.Data.SqlClient.SqlException (0x80131904): 在应使用条件的上下文(在 ',' 附近)中指定了非布尔类型的表达式。
+   at Microsoft.Data.SqlClient.SqlCommand.<>c.<ExecuteDbDataReaderAsync>b__195_0(Task`1 result)
+   at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Dapper.SqlMapper.QueryAsync[T](IDbConnection cnn, Type effectiveType, CommandDefinition command) in /_/Dapper/SqlMapper.Async.cs:line 434
+   at LPS.APS.Engine.Data.DatabaseConnectionManager.QueryAsync[T](String sql, Object parameters, CommandType commandType, DatabaseId db, Nullable`1 commandTimeout) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Data\DatabaseConnectionManager.cs:line 153
+   at LPS.APS.Application.Services.Query.OverviewQueryRepository.GetActivePlanAsync(String domainKey, CancellationToken ct, IReadOnlySet`1 allowedDomains) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\Query\OverviewQueryRepository.cs:line 50
+   at LPS.APS.Application.Services.Query.OverviewQueryService.GetActivePlanAsync(String domainKey, CancellationToken ct, IReadOnlySet`1 allowedDomains) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\Query\OverviewQueryService.cs:line 28
+   at LPS.APS.Web.Controllers.OverviewController.GetActivePlan(String domainKey, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Controllers\OverviewController.cs:line 70
+ClientConnectionId:39765639-346b-4f83-8283-c03a0d014440
+Error Number:4145,State:1,Class:15
+[2026-09-29 09:58:35.963] [LPS.APS.Web.Controllers.OverviewController] [DBG-active-plan] domainKey=null allowedDomains=[FAMILY_INJECTION,FAMILY_ASSEMBLY] global=false empty=false
+[2026-09-29 09:58:35.965] [LPS.APS.Web.Controllers.OverviewController] Failed to get active plan
+Microsoft.Data.SqlClient.SqlException (0x80131904): 在应使用条件的上下文(在 ',' 附近)中指定了非布尔类型的表达式。
+   at Microsoft.Data.SqlClient.SqlCommand.<>c.<ExecuteDbDataReaderAsync>b__195_0(Task`1 result)
+   at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Dapper.SqlMapper.QueryAsync[T](IDbConnection cnn, Type effectiveType, CommandDefinition command) in /_/Dapper/SqlMapper.Async.cs:line 434
+   at LPS.APS.Engine.Data.DatabaseConnectionManager.QueryAsync[T](String sql, Object parameters, CommandType commandType, DatabaseId db, Nullable`1 commandTimeout) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Data\DatabaseConnectionManager.cs:line 153
+   at LPS.APS.Application.Services.Query.OverviewQueryRepository.GetActivePlanAsync(String domainKey, CancellationToken ct, IReadOnlySet`1 allowedDomains) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\Query\OverviewQueryRepository.cs:line 50
+   at LPS.APS.Application.Services.Query.OverviewQueryService.GetActivePlanAsync(String domainKey, CancellationToken ct, IReadOnlySet`1 allowedDomains) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\Query\OverviewQueryService.cs:line 28
+   at LPS.APS.Web.Controllers.OverviewController.GetActivePlan(String domainKey, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Controllers\OverviewController.cs:line 70
+ClientConnectionId:39765639-346b-4f83-8283-c03a0d014440
+Error Number:4145,State:1,Class:15
+[2026-09-29 09:58:36.031] [LPS.APS.Web.Controllers.OverviewController] [DBG-active-plan] domainKey=null allowedDomains=[FAMILY_INJECTION,FAMILY_ASSEMBLY] global=false empty=false
+[2026-09-29 09:58:36.033] [LPS.APS.Web.Controllers.OverviewController] Failed to get active plan
+Microsoft.Data.SqlClient.SqlException (0x80131904): 在应使用条件的上下文(在 ',' 附近)中指定了非布尔类型的表达式。
+   at Microsoft.Data.SqlClient.SqlCommand.<>c.<ExecuteDbDataReaderAsync>b__195_0(Task`1 result)
+   at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Dapper.SqlMapper.QueryAsync[T](IDbConnection cnn, Type effectiveType, CommandDefinition command) in /_/Dapper/SqlMapper.Async.cs:line 434
+   at LPS.APS.Engine.Data.DatabaseConnectionManager.QueryAsync[T](String sql, Object parameters, CommandType commandType, DatabaseId db, Nullable`1 commandTimeout) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Data\DatabaseConnectionManager.cs:line 153
+   at LPS.APS.Application.Services.Query.OverviewQueryRepository.GetActivePlanAsync(String domainKey, CancellationToken ct, IReadOnlySet`1 allowedDomains) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\Query\OverviewQueryRepository.cs:line 50
+   at LPS.APS.Application.Services.Query.OverviewQueryService.GetActivePlanAsync(String domainKey, CancellationToken ct, IReadOnlySet`1 allowedDomains) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\Query\OverviewQueryService.cs:line 28
+   at LPS.APS.Web.Controllers.OverviewController.GetActivePlan(String domainKey, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Controllers\OverviewController.cs:line 70
+ClientConnectionId:39765639-346b-4f83-8283-c03a0d014440
+Error Number:4145,State:1,Class:15
+[2026-09-29 09:58:36.113] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-09-29 09:58:36.147] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-09-29 09:58:36.245] [LPS.APS.Web.Controllers.OverviewController] [DBG-active-plan] domainKey=null allowedDomains=[NULL] global=true empty=false
+[2026-09-29 10:01:11.975] [] ========================================
+[2026-09-29 10:01:12.006] [] LPS.APS 应用程序启动中...
+[2026-09-29 10:01:12.006] [] ========================================
+[2026-09-29 10:01:12.743] [] LPS.APS 应用程序启动完成
+[2026-09-29 10:01:12.820] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5320
+[2026-09-29 10:01:12.830] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-09-29 10:01:12.831] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-09-29 10:01:12.831] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-09-29 10:02:18.151] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-09-29 10:02:18.287] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=pmc
+[2026-09-29 10:02:18.748] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=pmc, Roles=aps.planner
+[2026-09-29 10:02:19.107] [LPS.APS.Web.Controllers.OverviewController] [DBG-active-plan] domainKey=null allowedDomains=[FAMILY_INJECTION,FAMILY_ASSEMBLY] global=false empty=false
+[2026-09-29 10:02:19.236] [LPS.APS.Web.Controllers.OverviewController] [DBG-active-plan] domainKey=null allowedDomains=[FAMILY_INJECTION,FAMILY_ASSEMBLY] global=false empty=false
+[2026-09-29 10:02:19.297] [LPS.APS.Web.Controllers.OverviewController] [DBG-active-plan] domainKey=FAMILY_INJECTION allowedDomains=[FAMILY_INJECTION,FAMILY_ASSEMBLY] global=false empty=false
+[2026-09-29 10:02:19.373] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-09-29 10:02:19.404] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-09-29 10:02:19.472] [LPS.APS.Web.Controllers.OverviewController] [DBG-active-plan] domainKey=null allowedDomains=[NULL] global=true empty=false
+[2026-09-29 10:02:19.538] [LPS.APS.Web.Controllers.OverviewController] [DBG-active-plan] domainKey=null allowedDomains=[NULL] global=true empty=false
+[2026-09-29 10:02:19.597] [LPS.APS.Web.Controllers.OverviewController] [DBG-active-plan] domainKey=FAMILY_INJECTION allowedDomains=[NULL] global=true empty=false
+[2026-09-29 10:05:46.605] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=pmc
+[2026-09-29 10:05:46.636] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=pmc, Roles=aps.planner
+[2026-09-29 10:05:46.745] [LPS.APS.Web.Controllers.OrderQueryController] Failed to query orders
+Microsoft.Data.SqlClient.SqlException (0x80131904): 在应使用条件的上下文(在 ',' 附近)中指定了非布尔类型的表达式。
+在 FETCH 语句中选项 NEXT 的用法无效。
+   at Microsoft.Data.SqlClient.SqlCommand.<>c.<ExecuteDbDataReaderAsync>b__195_0(Task`1 result)
+   at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Dapper.SqlMapper.QueryAsync[T](IDbConnection cnn, Type effectiveType, CommandDefinition command) in /_/Dapper/SqlMapper.Async.cs:line 434
+   at LPS.APS.Engine.Data.DatabaseConnectionManager.QueryAsync[T](String sql, Object parameters, CommandType commandType, DatabaseId db, Nullable`1 commandTimeout) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Data\DatabaseConnectionManager.cs:line 153
+   at LPS.APS.BusinessRules.Repositories.OrderQueryRepository.QueryOrdersAsync(Int32 planVersionId, String orderNo, String materialCode, String customerName, String factoryCode, String domainKey, String delayStatus, String status, Int32 skip, Int32 take, CancellationToken ct, IReadOnlySet`1 allowedFactories, IReadOnlySet`1 allowedDomains) in D:\AIProjs\gitprojs\lpscode\LPS.APS.BusinessRules\Repositories\OrderQueryRepository.cs:line 92
+   at LPS.APS.BusinessRules.Services.OrderQueryService.QueryOrdersAsync(Int32 planVersionId, String orderNo, String materialCode, String customerName, String factoryCode, String domainKey, String delayStatus, String status, Int32 skip, Int32 take, CancellationToken ct, IReadOnlySet`1 allowedFactories, IReadOnlySet`1 allowedDomains) in D:\AIProjs\gitprojs\lpscode\LPS.APS.BusinessRules\Services\OrderQueryService.cs:line 42
+   at LPS.APS.Web.Controllers.OrderQueryController.QueryOrders(Int32 planVersionId, String orderNo, String materialCode, String customerName, String factoryCode, String domainKey, String delayStatus, String status, Int32 skip, Int32 take, Int32 pageIndex, Int32 pageSize, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Controllers\OrderQueryController.cs:line 89
+ClientConnectionId:b3566563-4208-46d7-a38b-2bba943cf5c9
+Error Number:4145,State:1,Class:15
+[2026-09-29 10:46:39.842] [] ========================================
+[2026-09-29 10:46:39.874] [] LPS.APS 应用程序启动中...
+[2026-09-29 10:46:39.874] [] ========================================
+[2026-09-29 10:46:40.708] [] LPS.APS 应用程序启动完成
+[2026-09-29 10:46:40.797] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5340
+[2026-09-29 10:46:40.808] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-09-29 10:46:40.809] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-09-29 10:46:40.809] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-09-29 10:46:57.941] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-09-29 10:47:21.161] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=pmc
+[2026-09-29 10:47:21.671] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=pmc, Roles=aps.planner
+[2026-09-29 10:58:50.929] [] ========================================
+[2026-09-29 10:58:50.961] [] LPS.APS 应用程序启动中...
+[2026-09-29 10:58:50.962] [] ========================================
+[2026-09-29 10:58:51.693] [] LPS.APS 应用程序启动完成
+[2026-09-29 10:58:51.773] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5350
+[2026-09-29 10:58:51.787] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-09-29 10:58:51.788] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-09-29 10:58:51.788] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-09-29 10:59:14.347] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-09-29 10:59:14.585] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=pmc
+[2026-09-29 10:59:15.041] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=pmc, Roles=aps.planner
+[2026-09-29 10:59:28.260] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=pmc
+[2026-09-29 10:59:28.329] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=pmc, Roles=aps.planner
+[2026-09-29 10:59:28.891] [LPS.APS.Web.Controllers.PiPositionController] Failed to query PI positions
+Microsoft.Data.SqlClient.SqlException (0x80131904): 在将 nvarchar 值 'SUZ' 转换成数据类型 int 时失败。
+   at Microsoft.Data.SqlClient.SqlConnection.OnError(SqlException exception, Boolean breakConnection, Action`1 wrapCloseInAction)
+   at Microsoft.Data.SqlClient.SqlInternalConnection.OnError(SqlException exception, Boolean breakConnection, Action`1 wrapCloseInAction)
+   at Microsoft.Data.SqlClient.TdsParser.ThrowExceptionAndWarning(TdsParserStateObject stateObj, SqlCommand command, Boolean callerHasConnectionLock, Boolean asyncClose)
+   at Microsoft.Data.SqlClient.TdsParser.TryRun(RunBehavior runBehavior, SqlCommand cmdHandler, SqlDataReader dataStream, BulkCopySimpleResultSet bulkCopyHandler, TdsParserStateObject stateObj, Boolean& dataReady)
+   at Microsoft.Data.SqlClient.SqlDataReader.TryHasMoreRows(Boolean& moreRows)
+   at Microsoft.Data.SqlClient.SqlDataReader.TryReadInternal(Boolean setTimeout, Boolean& more)
+   at Microsoft.Data.SqlClient.SqlDataReader.ReadAsyncExecute(Task task, Object state)
+   at Microsoft.Data.SqlClient.SqlDataReader.InvokeAsyncCall[T](SqlDataReaderBaseAsyncCallContext`1 context)
+--- End of stack trace from previous location ---
+   at Dapper.SqlMapper.QueryAsync[T](IDbConnection cnn, Type effectiveType, CommandDefinition command) in /_/Dapper/SqlMapper.Async.cs:line 452
+   at LPS.APS.Engine.Data.DatabaseConnectionManager.QueryAsync[T](String sql, Object parameters, CommandType commandType, DatabaseId db, Nullable`1 commandTimeout) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Data\DatabaseConnectionManager.cs:line 153
+   at LPS.APS.BusinessRules.Repositories.PiPositionQueryRepository.QueryAsync(Int32 planVersionId, String productionInstructionNo, String materialCode, String positionType, String stageCode, Int32 skip, Int32 take, CancellationToken ct, IReadOnlySet`1 allowedFactories) in D:\AIProjs\gitprojs\lpscode\LPS.APS.BusinessRules\Repositories\PiPositionQueryRepository.cs:line 80
+   at LPS.APS.BusinessRules.Services.PiPositionQueryService.QueryAsync(Int32 planVersionId, String productionInstructionNo, String materialCode, String positionType, String stageCode, Int32 skip, Int32 take, CancellationToken ct, IReadOnlySet`1 allowedFactories) in D:\AIProjs\gitprojs\lpscode\LPS.APS.BusinessRules\Services\PiPositionQueryService.cs:line 38
+   at LPS.APS.Web.Controllers.PiPositionController.Query(Int32 planVersionId, String productionInstructionNo, String materialCode, String positionType, String stageCode, Int32 skip, Int32 take, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Controllers\PiPositionController.cs:line 68
+ClientConnectionId:88401768-7b90-44d8-b992-fbde8213033f
+Error Number:245,State:1,Class:16
+[2026-09-29 10:59:29.163] [LPS.APS.Web.Controllers.SupplyFactTraceController] Failed to query supply fact trace
+Microsoft.Data.SqlClient.SqlException (0x80131904): 必须声明标量变量 "@HasFactories"。
+在 FETCH 语句中选项 NEXT 的用法无效。
+   at Microsoft.Data.SqlClient.SqlCommand.<>c.<ExecuteDbDataReaderAsync>b__195_0(Task`1 result)
+   at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Dapper.SqlMapper.QueryAsync[T](IDbConnection cnn, Type effectiveType, CommandDefinition command) in /_/Dapper/SqlMapper.Async.cs:line 434
+   at LPS.APS.Engine.Data.DatabaseConnectionManager.QueryAsync[T](String sql, Object parameters, CommandType commandType, DatabaseId db, Nullable`1 commandTimeout) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Data\DatabaseConnectionManager.cs:line 153
+   at LPS.APS.BusinessRules.Repositories.SupplyFactTraceRepository.QueryReceivedAsync(String materialCode, Nullable`1 materialId, String factoryCode, String documentType, String documentNo, Boolean activeOnly, Int32 skip, Int32 take, CancellationToken ct, IReadOnlySet`1 allowedFactories) in D:\AIProjs\gitprojs\lpscode\LPS.APS.BusinessRules\Repositories\SupplyFactTraceRepository.cs:line 155
+   at LPS.APS.BusinessRules.Repositories.SupplyFactTraceRepository.QueryAllAsync(String sourceType, String materialCode, Nullable`1 materialId, String factoryCode, String supplyType, String sourceDocumentNo, Boolean activeOnly, Int32 skip, Int32 take, CancellationToken ct, IReadOnlySet`1 allowedFactories) in D:\AIProjs\gitprojs\lpscode\LPS.APS.BusinessRules\Repositories\SupplyFactTraceRepository.cs:line 200
+   at LPS.APS.BusinessRules.Services.SupplyFactTraceService.QueryAllAsync(String sourceType, String materialCode, Nullable`1 materialId, String factoryCode, String supplyType, String sourceDocumentNo, Boolean activeOnly, Int32 skip, Int32 take, CancellationToken ct, IReadOnlySet`1 allowedFactories) in D:\AIProjs\gitprojs\lpscode\LPS.APS.BusinessRules\Services\SupplyFactTraceService.cs:line 39
+   at LPS.APS.Web.Controllers.SupplyFactTraceController.Query(String sourceType, String materialCode, Nullable`1 materialId, String factoryCode, String supplyType, String sourceDocumentNo, Boolean activeOnly, Int32 skip, Int32 take, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Controllers\SupplyFactTraceController.cs:line 74
+ClientConnectionId:88401768-7b90-44d8-b992-fbde8213033f
+Error Number:137,State:2,Class:15

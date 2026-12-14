@@ -1,0 +1,26 @@
+[2026-10-12 08:47:17.266 INF] [] ========================================
+[2026-10-12 08:47:17.304 INF] [] LPS.APS 应用程序启动中...
+[2026-10-12 08:47:17.304 INF] [] ========================================
+[2026-10-12 08:47:18.382 INF] [] LPS.APS 应用程序启动完成
+[2026-10-12 08:47:18.387 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting starting
+[2026-10-12 08:47:18.494 INF] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5410
+[2026-10-12 08:47:18.506 INF] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-10-12 08:47:18.507 INF] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-10-12 08:47:18.507 INF] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-12 08:47:18.507 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting started
+[2026-10-12 08:47:36.310 WRN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-12 08:47:36.607 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-12 08:47:37.137 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-10-12 14:35:12.048 INF] [] ========================================
+[2026-10-12 14:35:12.084 INF] [] LPS.APS 应用程序启动中...
+[2026-10-12 14:35:12.085 INF] [] ========================================
+[2026-10-12 14:35:13.213 INF] [] LPS.APS 应用程序启动完成
+[2026-10-12 14:35:13.218 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting starting
+[2026-10-12 14:35:13.319 INF] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5420
+[2026-10-12 14:35:13.330 INF] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-10-12 14:35:13.331 INF] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-10-12 14:35:13.331 INF] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-12 14:35:13.332 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting started
+[2026-10-12 14:35:33.207 WRN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-12 14:35:33.500 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-12 14:35:34.012 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system

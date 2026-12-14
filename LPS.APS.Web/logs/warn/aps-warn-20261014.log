@@ -1,0 +1,41 @@
+[2026-10-14 08:44:42.408 WARN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-14 08:50:48.409 WARN] [LPS.APS.Web.Controllers.ProductionWorkCalendarController] ProductionWorkCalendar query failed
+Microsoft.Data.SqlClient.SqlException (0x80131904): 在排序依据列表中多次指定了某一列。排序依据列表中的列必须是唯一的。
+   at Microsoft.Data.SqlClient.SqlCommand.<>c.<ExecuteDbDataReaderAsync>b__195_0(Task`1 result)
+   at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Dapper.SqlMapper.QueryAsync[T](IDbConnection cnn, Type effectiveType, CommandDefinition command) in /_/Dapper/SqlMapper.Async.cs:line 434
+   at LPS.APS.Engine.Data.DatabaseConnectionManager.QueryAsync[T](String sql, Object parameters, CommandType commandType, DatabaseId db, Nullable`1 commandTimeout) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Data\DatabaseConnectionManager.cs:line 203
+   at LPS.APS.Application.Services.ProductionWorkCalendarService.QueryAsync(String scopeType, Nullable`1 factoryId, Nullable`1 departmentId, Boolean includeInactive, Int32 pageIndex, Int32 pageSize, String sortBy, String sortDir, CancellationToken ct) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\ProductionWorkCalendarService.cs:line 106
+   at LPS.APS.Web.Controllers.ProductionWorkCalendarController.Query(String scopeType, Nullable`1 factoryId, Nullable`1 departmentId, Boolean includeInactive, Int32 pageIndex, Int32 pageSize, String sortBy, String sortDir, CancellationToken ct) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Controllers\ProductionWorkCalendarController.cs:line 64
+ClientConnectionId:230345e7-599e-4c36-9f0b-e249ca689a22
+Error Number:169,State:1,Class:15
+[2026-10-14 08:51:53.631 WARN] [LPS.APS.Web.Controllers.ProductionWorkCalendarController] ProductionWorkCalendar query failed
+Microsoft.Data.SqlClient.SqlException (0x80131904): 在排序依据列表中多次指定了某一列。排序依据列表中的列必须是唯一的。
+   at Microsoft.Data.SqlClient.SqlCommand.<>c.<ExecuteDbDataReaderAsync>b__195_0(Task`1 result)
+   at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Dapper.SqlMapper.QueryAsync[T](IDbConnection cnn, Type effectiveType, CommandDefinition command) in /_/Dapper/SqlMapper.Async.cs:line 434
+   at LPS.APS.Engine.Data.DatabaseConnectionManager.QueryAsync[T](String sql, Object parameters, CommandType commandType, DatabaseId db, Nullable`1 commandTimeout) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Data\DatabaseConnectionManager.cs:line 203
+   at LPS.APS.Application.Services.ProductionWorkCalendarService.QueryAsync(String scopeType, Nullable`1 factoryId, Nullable`1 departmentId, Boolean includeInactive, Int32 pageIndex, Int32 pageSize, String sortBy, String sortDir, CancellationToken ct) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\ProductionWorkCalendarService.cs:line 106
+   at LPS.APS.Web.Controllers.ProductionWorkCalendarController.Query(String scopeType, Nullable`1 factoryId, Nullable`1 departmentId, Boolean includeInactive, Int32 pageIndex, Int32 pageSize, String sortBy, String sortDir, CancellationToken ct) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Controllers\ProductionWorkCalendarController.cs:line 64
+ClientConnectionId:230345e7-599e-4c36-9f0b-e249ca689a22
+Error Number:169,State:1,Class:15
+[2026-10-14 08:58:01.458 WARN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-14 16:41:12.531 WARN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-14 16:41:14.127 WARN] [LPS.APS.Web.Controllers.ResourceCalendarController] ResourceCalendar AddSingle failed
+System.ArgumentException: 单条窗口不得跨天（跨天夜班请拆两条：当晚段 + 次日凌晨段）
+   at LPS.APS.Application.Services.ResourceCalendarService.AddSingleAsync(ResourceCalendarSingleRequest request, Int32 actorUserId, CancellationToken ct) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\ResourceCalendarService.cs:line 117
+   at LPS.APS.Web.Controllers.ResourceCalendarController.AddSingle(ResourceCalendarSingleRequest request, CancellationToken ct) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Controllers\ResourceCalendarController.cs:line 74
+[2026-10-14 16:42:39.288 WARN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-14 17:21:23.543 WARN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-14 17:22:53.669 WARN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-14 19:22:43.692 WARN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.

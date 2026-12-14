@@ -1,0 +1,23 @@
+[2026-09-23 15:33:57.349 INF] [] ========================================
+[2026-09-23 15:33:57.390 INF] [] LPS.APS 应用程序启动中...
+[2026-09-23 15:33:57.391 INF] [] ========================================
+[2026-09-23 15:33:58.767 INF] [] LPS.APS 应用程序启动完成
+[2026-09-23 15:33:58.772 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting starting
+[2026-09-23 15:33:58.992 INF] [Microsoft.Hosting.Lifetime] Now listening on: http://localhost:5163
+[2026-09-23 15:33:59.116 INF] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-09-23 15:33:59.117 INF] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-09-23 15:33:59.117 INF] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-09-23 15:33:59.118 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting started
+[2026-09-23 15:54:50.082 INF] [] ========================================
+[2026-09-23 15:54:50.122 INF] [] LPS.APS 应用程序启动中...
+[2026-09-23 15:54:50.123 INF] [] ========================================
+[2026-09-23 15:54:51.688 INF] [] LPS.APS 应用程序启动完成
+[2026-09-23 15:54:51.693 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting starting
+[2026-09-23 15:54:51.936 INF] [Microsoft.Hosting.Lifetime] Now listening on: http://localhost:5163
+[2026-09-23 15:54:52.060 INF] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-09-23 15:54:52.061 INF] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-09-23 15:54:52.062 INF] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-09-23 15:54:52.062 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting started
+[2026-09-23 15:55:27.020 WRN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-09-23 18:16:01.244 WRN] [Hangfire.Server.BackgroundProcessingServer] Stopping the server due to DomainUnload or ProcessExit event...
+[2026-09-23 18:16:01.260 WRN] [Hangfire.Server.BackgroundServerProcess] Server aps-cn1000-7050wdcx:31840:555ee9a1 caught shutdown signal...

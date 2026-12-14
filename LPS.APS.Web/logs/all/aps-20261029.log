@@ -1,0 +1,51 @@
+[2026-10-29 18:42:37.786 INF] [] ========================================
+[2026-10-29 18:42:37.823 INF] [] LPS.APS 应用程序启动中...
+[2026-10-29 18:42:37.823 INF] [] ========================================
+[2026-10-29 18:42:39.242 INF] [] LPS.APS 应用程序启动完成
+[2026-10-29 18:42:39.246 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting starting
+[2026-10-29 18:42:39.381 INF] [Microsoft.Hosting.Lifetime] Now listening on: http://localhost:5163
+[2026-10-29 18:42:39.401 INF] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-10-29 18:42:39.401 INF] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-10-29 18:42:39.402 INF] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-29 18:42:39.402 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting started
+[2026-10-29 18:43:12.999 WRN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-29 18:43:13.210 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-29 18:43:13.751 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-10-29 18:43:14.195 ERR] [LPS.APS.Web.Filters.GlobalExceptionFilter] 未处理异常: GET /api/schedule/gantt/2
+System.Data.SqlTypes.SqlTypeException: SqlDateTime overflow. Must be between 1/1/1753 12:00:00 AM and 12/31/9999 11:59:59 PM.
+   at Microsoft.Data.SqlClient.SqlCommand.<>c.<ExecuteDbDataReaderAsync>b__195_0(Task`1 result)
+   at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Dapper.SqlMapper.QueryAsync[T](IDbConnection cnn, Type effectiveType, CommandDefinition command) in /_/Dapper/SqlMapper.Async.cs:line 434
+   at LPS.APS.Engine.Data.DatabaseConnectionManager.QueryAsync[T](String sql, Object parameters, CommandType commandType, DatabaseId db, Nullable`1 commandTimeout) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Data\DatabaseConnectionManager.cs:line 203
+   at LPS.APS.Application.Services.Query.ScheduleQueryService.GetGanttAsync(Int32 userId, Int32 planVersionId, Nullable`1 from, Nullable`1 to, IReadOnlyList`1 resourceIds, Nullable`1 limit, Nullable`1 afterResourceId, Nullable`1 afterStartAt, Nullable`1 afterTaskId, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\Query\ScheduleQueryService.cs:line 200
+   at LPS.APS.Web.Controllers.ScheduleController.GetGantt(Int32 planVersionId, Nullable`1 from, Nullable`1 to, Int32[] resourceIds, Nullable`1 limit, Nullable`1 afterResourceId, Nullable`1 afterStartAt, Nullable`1 afterTaskId, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Controllers\ScheduleController.cs:line 91
+   at lambda_method279(Closure, Object)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ActionMethodExecutor.AwaitableObjectResultExecutor.Execute(ActionContext actionContext, IActionResultTypeMapper mapper, ObjectMethodExecutor executor, Object controller, Object[] arguments)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.<InvokeActionMethodAsync>g__Awaited|12_0(ControllerActionInvoker invoker, ValueTask`1 actionResultValueTask)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.<InvokeNextActionFilterAsync>g__Awaited|10_0(ControllerActionInvoker invoker, Task lastTask, State next, Scope scope, Object state, Boolean isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.Rethrow(ActionExecutedContextSealed context)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.Next(State& next, Scope& scope, Object& state, Boolean& isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.<InvokeInnerFilterAsync>g__Awaited|13_0(ControllerActionInvoker invoker, Task lastTask, State next, Scope scope, Object state, Boolean isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.<InvokeNextExceptionFilterAsync>g__Awaited|26_0(ResourceInvoker invoker, Task lastTask, State next, Scope scope, Object state, Boolean isCompleted)
+[2026-10-29 18:46:41.238 INF] [] ========================================
+[2026-10-29 18:46:41.267 INF] [] LPS.APS 应用程序启动中...
+[2026-10-29 18:46:41.268 INF] [] ========================================
+[2026-10-29 18:46:41.865 INF] [] LPS.APS 应用程序启动完成
+[2026-10-29 18:46:41.870 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting starting
+[2026-10-29 18:46:41.932 INF] [Microsoft.Hosting.Lifetime] Now listening on: http://localhost:5163
+[2026-10-29 18:46:41.941 INF] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-10-29 18:46:41.941 INF] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-10-29 18:46:41.942 INF] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-29 18:46:41.942 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting started
+[2026-10-29 18:47:02.796 WRN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-29 18:47:02.924 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-29 18:47:03.373 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-10-29 18:47:36.887 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-29 18:47:36.918 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-10-29 18:48:15.624 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-29 18:48:15.653 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system

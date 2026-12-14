@@ -1,0 +1,22 @@
+[2026-10-19 10:57:51.478] [] ========================================
+[2026-10-19 10:57:51.521] [] LPS.APS 应用程序启动中...
+[2026-10-19 10:57:51.522] [] ========================================
+[2026-10-19 10:57:52.553] [] LPS.APS 应用程序启动完成
+[2026-10-19 10:57:52.650] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5050
+[2026-10-19 10:57:52.660] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-10-19 10:57:52.660] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-10-19 10:57:52.661] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-19 10:58:12.805] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-19 10:58:46.955] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=__probe_no_such__
+[2026-10-19 10:58:46.960] [LPS.APS.Engine.Services.Auth.AuthService] 登录失败: 用户不存在 UserCode=__probe_no_such__
+[2026-10-19 13:40:55.401] [] ========================================
+[2026-10-19 13:40:55.435] [] LPS.APS 应用程序启动中...
+[2026-10-19 13:40:55.435] [] ========================================
+[2026-10-19 13:40:56.285] [] LPS.APS 应用程序启动完成
+[2026-10-19 13:40:56.380] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5051
+[2026-10-19 13:40:56.389] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-10-19 13:40:56.390] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-10-19 13:40:56.390] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-19 13:40:56.990] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-19 13:40:57.161] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=__probe__
+[2026-10-19 13:40:57.166] [LPS.APS.Engine.Services.Auth.AuthService] 登录失败: 用户不存在 UserCode=__probe__

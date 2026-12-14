@@ -1,0 +1,24 @@
+[2026-10-08 14:10:12.433] [] ========================================
+[2026-10-08 14:10:12.467] [] LPS.APS 应用程序启动中...
+[2026-10-08 14:10:12.467] [] ========================================
+[2026-10-08 14:10:13.444] [] LPS.APS 应用程序启动完成
+[2026-10-08 14:10:13.543] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5360
+[2026-10-08 14:10:13.552] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-10-08 14:10:13.553] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-10-08 14:10:13.553] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-08 14:10:28.655] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-08 14:10:28.812] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-08 14:10:29.339] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-10-08 14:10:45.586] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-08 14:10:45.622] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-10-08 14:25:38.804] [] ========================================
+[2026-10-08 14:25:38.832] [] LPS.APS 应用程序启动中...
+[2026-10-08 14:25:38.833] [] ========================================
+[2026-10-08 14:25:39.421] [] LPS.APS 应用程序启动完成
+[2026-10-08 14:25:39.487] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5370
+[2026-10-08 14:25:39.495] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-10-08 14:25:39.496] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-10-08 14:25:39.496] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-08 14:25:53.961] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-08 14:25:54.081] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-08 14:25:54.562] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system

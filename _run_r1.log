@@ -1,0 +1,26 @@
+[2026-10-15 08:42:38.289 INF] 
+    ========================================
+[2026-10-15 08:42:38.329 INF] 
+    LPS.APS 应用程序启动中...
+[2026-10-15 08:42:38.329 INF] 
+    ========================================
+[2026-10-15 08:42:39.223 INF] 
+    LPS.APS 应用程序启动完成
+[2026-10-15 08:42:39.228 DBG] Microsoft.Extensions.Hosting.Internal.Host
+    Hosting starting
+[2026-10-15 08:42:39.319 INF] Microsoft.Hosting.Lifetime
+    Now listening on: http://127.0.0.1:5530
+[2026-10-15 08:42:39.328 INF] Microsoft.Hosting.Lifetime
+    Application started. Press Ctrl+C to shut down.
+[2026-10-15 08:42:39.329 INF] Microsoft.Hosting.Lifetime
+    Hosting environment: Development
+[2026-10-15 08:42:39.329 INF] Microsoft.Hosting.Lifetime
+    Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-15 08:42:39.330 DBG] Microsoft.Extensions.Hosting.Internal.Host
+    Hosting started
+[2026-10-15 08:42:40.865 WRN] Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware
+    Failed to determine the https port for redirect.
+[2026-10-15 08:42:41.061 INF] LPS.APS.Engine.Services.Auth.AuthService
+    登录尝试: UserCode=admin
+[2026-10-15 08:42:41.657 INF] LPS.APS.Engine.Services.Auth.AuthService
+    登录成功: UserCode=admin, Roles=aps.admin.system

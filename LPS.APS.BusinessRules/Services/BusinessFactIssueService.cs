@@ -27,14 +27,46 @@ public class BusinessFactIssueService
         string? factoryCode = null,
         string? severity = null,
         string? reviewStatus = null,
+        string? issueType = null,
+        string? keyword = null,
+        DateTime? occurredFrom = null, DateTime? occurredTo = null,
         int skip = 0,
         int take = 100,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        IReadOnlySet<string>? allowedFactories = null)
     {
-        if (take <= 0 || take > 500) take = 100;
+        // 越界夹上限不静默回落（4号位 10-19 R2；同 PI/订单/甘特页口径，全项目已扫净）。
+        if (take <= 0) take = 100;
+        if (take > 500) take = 500;
 
         return await _repository.QueryAllAsync(
-            source, materialCode, factoryCode, severity, reviewStatus,
-            skip, take, ct);
+            source: source, materialCode: materialCode, factoryCode: factoryCode,
+            severity: severity, reviewStatus: reviewStatus, issueType: issueType,
+            keyword: keyword, occurredFrom: occurredFrom, occurredTo: occurredTo,
+            skip: skip, take: take, ct: ct, allowedFactories: allowedFactories);
+    }
+
+    /// <summary>
+    /// 聚合命中总数（分页前，供 PageResult.Total）。
+    /// 11-11（4号位件）：**与 QueryAllAsync 同参数集**——旧签名缺 factoryCode/issueType/keyword，
+    /// 带这三个筛选时 total 会大于列表实际口径（total/列表分叉缺陷同型清扫）。
+    /// </summary>
+    public async Task<int> CountAllAsync(
+        string? source = null,
+        string? materialCode = null,
+        string? factoryCode = null,
+        string? severity = null,
+        string? reviewStatus = null,
+        string? issueType = null,
+        string? keyword = null,
+        DateTime? occurredFrom = null, DateTime? occurredTo = null,
+        CancellationToken ct = default,
+        IReadOnlySet<string>? allowedFactories = null)
+    {
+        return await _repository.CountAllAsync(
+            source: source, materialCode: materialCode, factoryCode: factoryCode,
+            severity: severity, reviewStatus: reviewStatus, issueType: issueType,
+            keyword: keyword, occurredFrom: occurredFrom, occurredTo: occurredTo,
+            ct: ct, allowedFactories: allowedFactories);
     }
 }

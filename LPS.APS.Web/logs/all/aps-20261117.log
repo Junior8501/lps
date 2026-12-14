@@ -1,0 +1,10 @@
+[2026-11-17 14:39:11.728 INF] [] ========================================
+[2026-11-17 14:39:11.774 INF] [] LPS.APS 应用程序启动中...
+[2026-11-17 14:39:11.774 INF] [] ========================================
+[2026-11-17 14:39:14.068 INF] [] LPS.APS 应用程序启动完成
+[2026-11-17 14:39:14.074 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting starting
+[2026-11-17 14:39:14.299 INF] [Microsoft.Hosting.Lifetime] Now listening on: http://localhost:5163
+[2026-11-17 14:39:14.421 INF] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-11-17 14:39:14.422 INF] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-11-17 14:39:14.423 INF] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-11-17 14:39:14.428 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting started

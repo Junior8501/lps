@@ -1,0 +1,1008 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
+using Xunit;
+using Xunit.Abstractions;
+using LPS.APS.Scheduling.Solvers;
+using LPS.APS.Core.Dto;
+using RoutingOperation = LPS.APS.Core.Entities.APS.RoutingOperation;
+using RoutingDependency = LPS.APS.Core.Entities.APS.RoutingDependency;
+using OperationResourceEligibility = LPS.APS.Core.Entities.APS.OperationResourceEligibility;
+
+namespace LPS.APS.Tests.Benchmarks;
+
+/// <summary>
+/// 性能基准专用 `[Fact]`：**默认 Skip**（不进 CI），设环境变量 `LPS_BENCH_RUN=1` 即启用。
+/// 这样工装**无需改代码**即可运行（旧版要求「注释掉 Skip」，改完容易忘记还原）。
+/// </summary>
+public sealed class BenchmarkFactAttribute : FactAttribute
+{
+    public BenchmarkFactAttribute()
+    {
+        if (Environment.GetEnvironmentVariable("LPS_BENCH_RUN") != "1")
+        {
+            Skip = "性能基准：设 LPS_BENCH_RUN=1 启用（见类注释）。默认不进 CI。";
+        }
+    }
+}
+
+/// <summary>
+/// 性能标定 / profiling 工装。
+///
+/// 【本轮为什么重写（0号位 2026-10-08《未命名的Markdown文件 (2)(1).md》§八 / §十一 / §十四 第三优先级）】
+///   0号位 判：现有 100k Benchmark ① **处于 Skip**、② 场景是**旧模型**（单 Operation / 单 Path /
+///   `RouteCode="DEFAULT"` / 整 90 天单日历窗）、③ 更严重 —— **没有提供正式 `BatchPolicies`**，
+///   而当前 Solver 已明确「C 桶无有效 Batch Policy ⇒ `BATCH_POLICY_MISSING` ⇒ Fail Closed」
+///   ⇒ 旧工装**已不能代表当前正式 C 桶输入**，其结论（含 2026-09-20 的 173s/220s）**不得**作为
+///   当前 Commit 的达标证据。
+///   ⇒ 本轮工装分两类，**用途严格分开**：
+///     · <see cref="BuildScenario"/>（**简化趋势基准**）：单 Operation / 单 Path / 大窗口。
+///       **只**用于纯算法趋势对照；**禁止**用于 15 分钟验收（§十一 明文）。
+///     · <see cref="BuildRealisticScenario"/>（**正式基准**）：含 §十一 点名的全部要素 ——
+///       `BatchPolicies` / 真实 RouteCode+PathId / 多 Routing 候选 / 1..N Execution Batch / 多 Operation /
+///       真实班次 Calendar / Setup 规则 / PreferredResource / **A/B Continuation + C Free Slice 混合**。
+///
+/// 【profiling 输出（§九 / §十五 4-7）】
+///   每 Phase 耗时 + 关键循环计数（BatchPlanCandidate 试跑 / Routing 试跑 / CloneOccupancy /
+///   CloneTaskList / CloneShares / SlotSearch / Phase4 传播 Task 数）+ **业务结果签名**。
+///   计数与计时来自 `LPS.APS.Scheduling.Solvers.SolverDiagnostics`（`internal`，经 `InternalsVisibleTo` 可见）
+///   —— **不触碰任何 Core 契约 DTO**（Phase 级字段入 `DomainSolveResult` 属 Core 变更，归 2号位）。
+///   业务结果签名（<see cref="BusinessSignature"/>）用于 §十五 第 7 项「优化前后同输入同输出一致性对照」。
+///
+/// 【默认 Skip】大型矩阵不进 CI。手动运行：
+///   dotnet test LPS.APS.Tests/LPS.APS.Tests.csproj --filter "FullyQualifiedName~SolverBenchmark" --nologo
+///   规模经环境变量覆盖：LPS_BENCH_RESOURCES / LPS_BENCH_FINAL_TASKS / LPS_BENCH_MAX_BATCH_QTY /
+///   LPS_BENCH_CONTINUATION_RATIO / LPS_BENCH_MATERIAL_POOL
+/// </summary>
+public class SolverBenchmark
+{
+    private readonly ITestOutputHelper _output;
+
+    /// <summary>
+    /// 2026-10-19 **实测**标定的求解耗时增长指数（ΣPhase ∝ N^α）。**不是理论值，是量出来的**：
+    ///   `正式基准_规模扫描_热点定位` 实测 FinalTask 5,634→11,124（×1.974）时 ΣPhase 9,643→46,300 ms（×4.80）
+    ///   ⇒ α = log(4.80)/log(1.974) ≈ 2.31。
+    /// ⚠ 只用于**外推提示**（把「10 万 Task」红线按实测斜率折算），**不得**用于任何业务判定。
+    ///   跨轮噪声约 ±10%，该指数是**量级指示**而非精确常数；要更准需在 20k/40k 档补点重标。
+    /// </summary>
+    private const double MeasuredGrowthExponent = 2.31;
+
+    public SolverBenchmark(ITestOutputHelper output)
+    {
+        _output = output;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 工装自检（常开，微型规模 < 2s）：场景构造器 + 求解链路可跑通
+    // ═══════════════════════════════════════════════════════════════════════
+
+    /// <summary>简化趋势基准的自检。</summary>
+    [Fact]
+    public async Task 工装自检_简化场景可跑通()
+    {
+        var request = BuildScenario(resources: 2, tasksPerResource: 5, ruleDensity: 0.1, "FORWARD", seed: 7);
+        var result = await new FiniteCapacitySolver().SolveAsync(request);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        // 失败时**自曝诊断**：常开自检一旦红，光看「Expected 10, Actual 0」判不出是
+        // 场景构造退化、还是求解器 fail-closed（见 [[code-comments-drift-verify-executable]] 的教训）。
+        Assert.True(result.FinalTasks.Count == 10,
+            $"期望 10 条 FinalTask，实得 {result.FinalTasks.Count}。"
+            + $"Success={result.Success}｜Unscheduled={result.UnscheduledTasks.Count}"
+            + $"(原因：{string.Join(", ", result.UnscheduledTasks.Select(u => u.Reason).Distinct())})"
+            + $"｜ExplanationFacts={result.ExplanationFacts.Count}"
+            + $"｜ErrorMessage={result.ErrorMessage}");
+        Assert.Empty(result.UnscheduledTasks);
+    }
+
+    /// <summary>
+    /// **正式基准场景自检**（常开）：证明新工装①**不再 Fail Closed**（BatchPolicies 齐备）、
+    /// ② 真实产生多 Routing / 多 Operation / 多 Execution Batch / A/B+C 混合。
+    /// </summary>
+    [Fact]
+    public async Task 工装自检_正式场景可跑通()
+    {
+        var request = BuildRealisticScenario(finalTaskTarget: 60, resources: 4, seed: 20261008);
+        var result = await new FiniteCapacitySolver().SolveAsync(request);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.NotEmpty(result.FinalTasks);
+
+        // ⓪ **本自检存在的唯一理由**：BatchPolicies 齐备 ⇒ 不得再出现批策略类硬失败。
+        //    ⚠ 2026-10-13 前本断言**缺失**，而 `BuildRealisticScenario` 的 `BatchPolicy` 部门填 null、
+        //      需求无 `StartStageCode` ⇒ C 桶（70%）全部 `BATCH_POLICY_MISSING` fail-closed，
+        //      仅靠 30% 的 A/B 需求把「NotEmpty / 多工序 / 多批键」等断言**错误地**撑过 ⇒ 常绿是假绿。
+        Assert.DoesNotContain(result.UnscheduledTasks, u => u.Reason.Contains("BATCH_POLICY"));
+
+        // ① 多 Operation：每个需求 3 道工序
+        Assert.True(result.FinalTasks.Select(t => t.OperationCode).Distinct().Count() >= 3,
+            "正式场景必须覆盖多 Operation");
+        // ② 真实 RouteCode / PathId（不得是 DEFAULT / 1 的退化形态）
+        Assert.DoesNotContain(result.FinalTasks, t => t.RouteCode == "DEFAULT");
+        Assert.True(result.FinalTasks.Select(t => (t.RouteCode, t.PathId)).Distinct().Count() >= 2,
+            "正式场景必须覆盖多 Routing 候选");
+        // ③ 多 Execution Batch（BatchPolicy.AllowSplit ⇒ 1..N 批）
+        Assert.True(result.FinalTasks.Select(t => t.ExecutionBatchDraftKey).Distinct().Count() > 1,
+            "正式场景必须覆盖 1..N Execution Batch");
+        // ④ A/B Continuation + C Free Slice 混合
+        Assert.Contains(request.LogicalProductionDemands, d => d.IsContinuation);
+        Assert.Contains(request.LogicalProductionDemands, d => !d.IsContinuation);
+
+        // ⑤ **同参重放**（§十五 第 7 项的地基）：同输入再跑一次，业务签名必须一致。
+        //    ⚠ 这条同时是 `BusinessSignature` 的自检 —— 首版签名用 `FinalDraftId`（随机 Guid）排序，
+        //      跨进程/跨次不可比，该断言本会失败。
+        var again = await new FiniteCapacitySolver().SolveAsync(
+            BuildRealisticScenario(finalTaskTarget: 60, resources: 4, seed: 20261008));
+        Assert.Equal(BusinessSignature(result), BusinessSignature(again));
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 正式 profiling（默认 Skip；手动启用）
+    // ═══════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// **正式 100k FinalTask / 90 天 FULL profiling**（§九 / §十五 4-6）。
+    /// 输出每 Phase 耗时 + 关键循环计数 + 业务结果签名 —— 先定位 4 小时耗在哪，再改（§十四 第三优先级）。
+    /// </summary>
+    [BenchmarkFact]
+    public async Task 正式基准_100kTask_90天FULL_profiling()
+    {
+        int resources = EnvInt("LPS_BENCH_RESOURCES", 200);
+        int finalTasks = EnvInt("LPS_BENCH_FINAL_TASKS", 100_000);
+
+        var request = BuildRealisticScenario(
+            finalTaskTarget: finalTasks,
+            resources: resources,
+            seed: 20261008,
+            maxBatchQty: EnvInt("LPS_BENCH_MAX_BATCH_QTY", 2),
+            continuationRatio: EnvDouble("LPS_BENCH_CONTINUATION_RATIO", 0.30),
+            preferredRatio: EnvDouble("LPS_BENCH_PREFERRED_RATIO", 0.20),
+            materialPool: EnvInt("LPS_BENCH_MATERIAL_POOL", 500));
+
+        await RunProfile("正式基准 100k/90天/FULL", request);
+    }
+
+    /// <summary>
+    /// **规模扫描**（热点定位）：按 FinalTask 目标递增跑同一形态，观察单条成本是否随 N 上升
+    /// （§十四 第三优先级「先找到 4 小时真正耗在哪里」）。
+    /// </summary>
+    [BenchmarkFact]
+    public async Task 正式基准_规模扫描_热点定位()
+    {
+        // 档位可用 LPS_BENCH_SCAN_TARGETS 覆盖（逗号分隔），便于小步试跑。
+        var targets = (Environment.GetEnvironmentVariable("LPS_BENCH_SCAN_TARGETS") ?? "2000,5000,10000,20000,40000")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(t => int.Parse(t))
+            .ToArray();
+
+        // ⚠ **资源数必须钉住**才能读「单条成本 vs N」的斜率 —— 否则 resources 随 target 变（旧式 `target/500`）
+        //   会让每资源负荷同步变化，曲线被两个变量混淆。用 LPS_BENCH_SCAN_RESOURCES 钉住。
+        int fixedResources = EnvInt("LPS_BENCH_SCAN_RESOURCES", 0);
+
+        foreach (int target in targets)
+        {
+            var request = BuildRealisticScenario(
+                finalTaskTarget: target,
+                resources: fixedResources > 0 ? fixedResources : Math.Max(8, target / 500),
+                seed: 20261008,
+                maxBatchQty: EnvInt("LPS_BENCH_MAX_BATCH_QTY", 2),
+                // 2026-12-09（G5）：父/子维度 —— 子件物料池可独立变化（默认与 100k 用例一致取 500）。
+                materialPool: EnvInt("LPS_BENCH_MATERIAL_POOL", 500),
+                continuationRatio: EnvDouble("LPS_BENCH_CONTINUATION_RATIO", 0.30),
+                preferredRatio: EnvDouble("LPS_BENCH_PREFERRED_RATIO", 0.20));
+
+            await RunProfile($"规模扫描 FinalTask≈{target:N0} (resources={request.Resources.Count})", request);
+        }
+    }
+
+    /// <summary>
+    /// **Phase4 传播路径专项规模扫描**（2026-10-19 新增）。
+    ///
+    /// 存在理由：旧「规模扫描」`RunScope` 恒 null ⇒ `PhaseFourLocalRepair.Repair` 走
+    /// `RepairUnscheduledDemands` 分支（`PhaseFourLocalRepair.cs:50-58`）⇒ **`RepairWithPropagation`
+    /// 从未被压测覆盖**。而该分支在**生产 FULL 跑批**同样会进：只要
+    /// `RunScope.ChangedResourceIds`（资源停机/加班/维修）或 `TaskTargetOverrides` 非空即可。
+    ///
+    /// 本用例注入 `ChangedResourceIds = 1..5`（占 200 资源的 2.5% ⇒ 影响集远低于 §13.4 的 30% 警戒线
+    /// ⇒ 不进 Fallback，**真正跑传播内层循环**），观察 `Phase4Ms` / `Phase4传播Task` / `Phase4Propagation`
+    /// 热点随 N 的增长是否超线性。
+    /// </summary>
+    [BenchmarkFact]
+    public async Task 正式基准_Phase4传播_变化种子扫描()
+    {
+        var targets = (Environment.GetEnvironmentVariable("LPS_BENCH_P4_TARGETS") ?? "2000,5000,10000")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(int.Parse)
+            .ToArray();
+
+        int fixedResources = EnvInt("LPS_BENCH_SCAN_RESOURCES", 200);
+
+        foreach (int target in targets)
+        {
+            var request = BuildRealisticScenario(
+                finalTaskTarget: target,
+                resources: fixedResources,
+                seed: 20261008,
+                maxBatchQty: EnvInt("LPS_BENCH_MAX_BATCH_QTY", 2),
+                runScope: new RunScope { ChangedResourceIds = new[] { 1, 2, 3, 4, 5 } });
+
+            await RunProfile($"Phase4传播 FinalTask≈{target:N0} (changedRes=1..5)", request);
+        }
+    }
+
+    /// <summary>
+    /// **简化趋势基准**（保留作纯算法趋势对照；**禁止**用于 15 分钟验收，§十一 明文）。
+    /// </summary>
+    [BenchmarkFact]
+    public async Task 简化基准_趋势对照_FORWARD()
+        => await RunProfile("简化趋势基准 FORWARD", BuildScenario(
+            EnvInt("LPS_BENCH_RESOURCES", 50), EnvInt("LPS_BENCH_TASKS_PER_RESOURCE", 200),
+            EnvDouble("LPS_BENCH_RULE_DENSITY", 0.05), "FORWARD", seed: 20260920));
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // profiling 执行 + 报表
+    // ═══════════════════════════════════════════════════════════════════════
+
+    private async Task RunProfile(string label, DomainSolveRequest request)
+    {
+        var buildSw = Stopwatch.StartNew();
+        int demandCount = request.LogicalProductionDemands.Count;
+        buildSw.Stop();
+
+        var totalSw = Stopwatch.StartNew();
+        long allocBefore = GC.GetTotalAllocatedBytes(precise: false);
+        int gc0Before = GC.CollectionCount(0), gc1Before = GC.CollectionCount(1), gc2Before = GC.CollectionCount(2);
+        // 2026-10-19：GC **暂停总时长**基线（.NET 7+ 的 GC.GetTotalPauseDuration）。
+        TimeSpan gcPauseBefore = GC.GetTotalPauseDuration();
+        DomainSolveResult result;
+        SolverDiagnostics.Counters counters;
+        // 计数作用域必须在 SolveAsync **之前**建立（ExecutionContext 在 async 入口捕获引用）。
+        using (var scope = SolverDiagnostics.BeginScope())
+        {
+            result = await new FiniteCapacitySolver().SolveAsync(request);
+            counters = scope.Counters;
+        }
+        totalSw.Stop();
+        long allocatedBytes = GC.GetTotalAllocatedBytes(precise: false) - allocBefore;
+        int gc0 = GC.CollectionCount(0) - gc0Before, gc1 = GC.CollectionCount(1) - gc1Before, gc2 = GC.CollectionCount(2) - gc2Before;
+        TimeSpan gcPause = GC.GetTotalPauseDuration() - gcPauseBefore;
+
+        long phaseSum = counters.Phase1Ms + counters.Phase2Ms + counters.Phase3Ms
+                      + counters.Phase4Ms + counters.Phase5Ms;
+
+        _output.WriteLine($"── [{label}] ──");
+        _output.WriteLine($"  输入: DemandCount={demandCount:N0}  构造={buildSw.ElapsedMilliseconds:N0}ms");
+        _output.WriteLine($"  输出: Success={result.Success}  FinalTaskCount={result.FinalTasks.Count:N0}"
+                        + $"  Unscheduled={result.UnscheduledTasks.Count:N0}"
+                        + $"  ExplanationFacts={result.ExplanationFacts.Count:N0}");
+        _output.WriteLine($"  ExecutionBatchCount={ExecutionBatchCount(result):N0}"
+                        + $"  RoutingUsedCount={RoutingUsedCount(result):N0}"
+                        + $"  AllocationShares={result.AllocationShares.Count:N0}");
+        _output.WriteLine($"  Phase1Ms={counters.Phase1Ms,10:N0}  Phase2Ms={counters.Phase2Ms,10:N0}"
+                        + $"  Phase3Ms={counters.Phase3Ms,10:N0}");
+        _output.WriteLine($"  Phase4Ms={counters.Phase4Ms,10:N0}  Phase5Ms={counters.Phase5Ms,10:N0}"
+                        + $"  ΣPhase={phaseSum,10:N0}");
+        _output.WriteLine($"  SolverMs(Summary)={result.Summary.ElapsedMs,10:N0}  TotalMs(含scope)={totalSw.ElapsedMilliseconds,10:N0}");
+        _output.WriteLine($"  计数: BatchPlanCandidate试跑={counters.BatchPlanCandidateTrials:N0}"
+                        + $"  Routing试跑={counters.RoutingTrials:N0}");
+        _output.WriteLine($"        CloneOccupancy={counters.CloneOccupancy:N0}"
+                        + $"  CloneTaskList={counters.CloneTaskList:N0}"
+                        + $"  CloneShares={counters.CloneShares:N0}");
+        _output.WriteLine($"        SlotSearch={counters.SlotSearches:N0}"
+                        + $"  Phase4传播Task={counters.Phase4PropagatedTasks:N0}");
+        // 2026-10-19 性能定位：摘除段的「形状」—— 每次调用摘几个 Task（Σk/次数）、列表多长（Σn/次数）。
+        long detachCalls = counters.HotspotCallCount(SolverDiagnostics.Hotspot.MergeBatchDetach);
+        _output.WriteLine($"        摘除段形状: Σk={counters.DetachTaskCount:N0}"
+                        + $"  Σn={counters.DetachListLen:N0}"
+                        + $"  MergeBatchDetach次数={detachCalls:N0}"
+                        + $"  平均k={(detachCalls > 0 ? (double)counters.DetachTaskCount / detachCalls : 0):F1}"
+                        + $"  平均n={(detachCalls > 0 ? (double)counters.DetachListLen / detachCalls : 0):N0}");
+        // 2026-10-20 六次定位：**两条二分查找的命中率** —— 未命中 ⇒ 回落 O(W) 线性扫。
+        long occCalls = counters.HotspotCallCount(SolverDiagnostics.Hotspot.DetachOccupancy);
+        long tlCalls = counters.HotspotCallCount(SolverDiagnostics.Hotspot.DetachTimeline);
+        _output.WriteLine($"        占用窗二分: 未命中={counters.DetachOccupancyBinaryMiss:N0}"
+                        + $"  / 总={occCalls:N0}"
+                        + $"  ⇒ 命中率={(occCalls > 0 ? (1.0 - (double)counters.DetachOccupancyBinaryMiss / occCalls) * 100.0 : 0):F1}%");
+        _output.WriteLine($"        时间线二分: 未命中={counters.DetachTimelineBinaryMiss:N0}"
+                        + $"  / 总={tlCalls:N0}"
+                        + $"  ⇒ 命中率={(tlCalls > 0 ? (1.0 - (double)counters.DetachTimelineBinaryMiss / tlCalls) * 100.0 : 0):F1}%");
+        // 2026-10-20 六次定位：COW 深拷的**规模** —— 拷了几份、每份多长。
+        _output.WriteLine($"        占用COW: 实拷={counters.DetachOccupancyCopies:N0} 份"
+                        + $"  / 触达={occCalls:N0} 次"
+                        + $"  平均窗长={(occCalls > 0 ? (double)counters.DetachOccupancyWindowLen / occCalls : 0):N0}");
+        // 2026-10-20 十三刀：摘除段的「预建下标表 / 回落全表扫描」二选一**已取消**（一律全表扫描），
+        //   原 `DetachFallbackCount/NoIndex/NullId/Missing/DupPos` 与 `TaskIndexBuilds/TaskIndexNullResults`
+        //   及 `MergeStageEnteredWithNullIndex` 一并删除 ⇒ 本段改读替换后的观测项。
+        _output.WriteLine($"        摘除定位: 需要定位={counters.DetachPosCalls:N0} 次"
+                        + $"  / MergeBatchDetach={detachCalls:N0} 次"
+                        + $"  RunBatchPlan总次数={counters.RunBatchPlanInvocations:N0}"
+                        + $"  (计热点={counters.HotspotCallCount(SolverDiagnostics.Hotspot.BatchPlanTrial):N0})");
+        _output.WriteLine($"        任务表: 整表替换={counters.TaskTableReplaced:N0} 次"
+                        + $"  尾部追加={counters.TaskTableAppended:N0} 次");
+        // 2026-10-20 二十九次定位：批分组整表重建的**触发原因**（三条互斥，合计 = 重建次数）。
+        _output.WriteLine($"        批分组重建原因: 缓存失效={counters.BatchGroupRebuildReasons[0]:N0} 次"
+                        + $"  表变短={counters.BatchGroupRebuildReasons[1]:N0} 次"
+                        + $"  前缀失配={counters.BatchGroupRebuildReasons[2]:N0} 次");
+        _output.WriteLine($"        批分组采纳前对齐: 快路径={counters.BatchGroupReconcileOutcomes[0]:N0} 次"
+                        + $"  对齐成功={counters.BatchGroupReconcileOutcomes[1]:N0} 次"
+                        + $"  形状不符={counters.BatchGroupReconcileOutcomes[2]:N0} 次"
+                        + $"  前提不符={counters.BatchGroupReconcileOutcomes[3]:N0} 次"
+                        + $"  ｜摘除落真表={counters.BatchGroupReconcileOutcomes[4]:N0} 次"
+                        + $"  摘除落副本={counters.BatchGroupReconcileOutcomes[5]:N0} 次");
+        _output.WriteLine($"        试排副本独立建(二十八刀): {counters.BatchGroupReconcileOutcomes[6]:N0} 次"
+                        + $"  ｜原因: 副本更短={counters.BatchGroupReconcileOutcomes[7]:N0}"
+                        + $"  前缀不符={counters.BatchGroupReconcileOutcomes[8]:N0}");
+        // ── 2026-10-19 三次定位：**锚点枚举规模**（回答「`stageBatches.Count` 到底多大」）──
+        //   此前只有「TryMergeStageBatch 次数 / BatchPlanTrial 次数」这个**比值**（5.2 / 12.9 / 30.0），
+        //   分母含**未进合批分支**的试排 ⇒ 既不是真实均值、更没有最大值/分布。本节直接读本体。
+        long anchorEntries = counters.AnchorLoopEntries;
+        _output.WriteLine($"        ★锚点擂台: 进入次数={anchorEntries:N0}"
+                        + $"  锚批数 平均={(anchorEntries > 0 ? (double)counters.AnchorBatchCountSum / anchorEntries : 0):F1}"
+                        + $"  **最大={counters.AnchorBatchCountMax:N0}**");
+        var anchorLabels = new[] { "0", "1", "2", "3-4", "5-9", "10-19", "20-49", "50-99", "100-199", "200-499", "500-999", "≥1000" };
+        var anchorHist = new System.Text.StringBuilder("          分布: ");
+        for (var i = 0; i < anchorLabels.Length && i < counters.AnchorBatchBuckets.Length; i++)
+        {
+            anchorHist.Append($"{anchorLabels[i]}={counters.AnchorBatchBuckets[i]:N0}  ");
+        }
+        _output.WriteLine(anchorHist.ToString());
+        long scanCalls = counters.MergeScanCalls;
+        _output.WriteLine($"        ★候选扫描: 次数={scanCalls:N0}"
+                        + $"  每次扫描 平均批分组={(scanCalls > 0 ? (double)counters.MergeScanGroupSum / scanCalls : 0):N0}"
+                        + $"  **最大={counters.MergeScanGroupMax:N0}**"
+                        + $"  Σ扫过={counters.MergeScanGroupSum:N0}");
+        // V1_3 F-04：本 Run **实际生效**的技术预算快照（版本 / 取源 / 生效值）—— 逐 Run 可复现的证据。
+        _output.WriteLine($"  技术预算快照: version={counters.SolverBatchBudgetVersion ?? "(未登记)"}"
+                        + $"  source={counters.SolverBatchBudgetSource ?? "(未登记)"}"
+                        + $"  MaxOptimizationSplitCount={counters.SolverBatchBudgetMaxOptimizationSplitCount:N0}"
+                        + $"  MaxBatchCandidates={counters.SolverBatchBudgetMaxBatchCandidates:N0}");
+        _output.WriteLine($"  F-03门禁: PiLegalQty不可评估={counters.PiLegalQuantityGateUnevaluated:N0}"
+                        + $"  判越限FailClosed={counters.PiLegalQuantityGateBlocked:N0}"
+                        + $"  F-01回滚未命中={counters.OccupancyRollbackUnmatched:N0}");
+
+        // ── **热点耗时排行**（谁最慢；含嵌套，故各项之和 > ΣPhase）──
+        var hotspots = new (string Name, int Slot)[]
+        {
+            ("TimelineClone", SolverDiagnostics.Hotspot.TimelineClone),
+            ("CloneOccupancy", SolverDiagnostics.Hotspot.CloneOccupancy),
+            ("CloneTaskList", SolverDiagnostics.Hotspot.CloneTaskList),
+            ("CloneShares", SolverDiagnostics.Hotspot.CloneShares),
+            ("SlotSearch", SolverDiagnostics.Hotspot.SlotSearch),
+            ("EligibleResolve(资格+排序)", SolverDiagnostics.Hotspot.EligibleResolve),
+            ("OccSortedCheck(占用有序自检)", SolverDiagnostics.Hotspot.OccSortedCheck),
+            ("BatchPlanTrial(含嵌套)", SolverDiagnostics.Hotspot.BatchPlanTrial),
+            ("DemandSchedule(含嵌套)", SolverDiagnostics.Hotspot.DemandSchedule),
+            ("Phase4Propagation", SolverDiagnostics.Hotspot.Phase4Propagation),
+            ("BatchGroupIndex", SolverDiagnostics.Hotspot.BatchGroupIndex),
+            ("ScheduleDemandOps", SolverDiagnostics.Hotspot.ScheduleDemandOps),
+            ("TryMergeStageBatch", SolverDiagnostics.Hotspot.TryMergeStageBatch),
+            ("MergeBatchDetach", SolverDiagnostics.Hotspot.MergeBatchDetach),
+            ("  └DetachLocate", SolverDiagnostics.Hotspot.DetachLocate),
+            ("    └DetachRemoveAt", SolverDiagnostics.Hotspot.DetachRemoveAt),
+            ("  └DetachTail", SolverDiagnostics.Hotspot.DetachTail),
+            // 2026-10-19 四次定位：拆「`BatchPlanTrial` 之外那 31%」的两个新槽。
+            ("LandingRun(落定跑)", SolverDiagnostics.Hotspot.LandingRun),
+            ("SchedulePreamble(循环外)", SolverDiagnostics.Hotspot.SchedulePreamble),
+            // 2026-10-20 五次定位：`DemandSchedule` 内部那 51% 空白的三处嫌疑。
+            ("MergeAnchorScan", SolverDiagnostics.Hotspot.MergeAnchorScan),
+            ("MergeFindTasks", SolverDiagnostics.Hotspot.MergeFindTasks),
+            ("MergeEffEval", SolverDiagnostics.Hotspot.MergeEffEval),
+            // 2026-10-20 六次定位：`MergeBatchDetach` 内部那 7.7 s 超线性空白。
+            ("DetachOccupancy", SolverDiagnostics.Hotspot.DetachOccupancy),
+            ("DetachTimeline", SolverDiagnostics.Hotspot.DetachTimeline),
+            ("DetachShare", SolverDiagnostics.Hotspot.DetachShare),
+            // 2026-10-20 七次定位：`ScheduleDemandOperationsCore` 那 25% 黑盒。
+            ("ScheduleBackward", SolverDiagnostics.Hotspot.ScheduleBackward),
+            ("ScheduleForward", SolverDiagnostics.Hotspot.ScheduleForward),
+            // 2026-10-20 二十二次定位：r13815 提交后这两行丢失（槽仍在采样，只是没打印）⇒ 补回。
+            ("FindForwardSlot(找槽)", SolverDiagnostics.Hotspot.FindForwardSlot),
+            ("HasConflict(占用冲突判)", SolverDiagnostics.Hotspot.HasConflict),
+            ("OccInsert(占用写入)", SolverDiagnostics.Hotspot.OccInsert),
+            ("TimelinePlace(时间线写入)", SolverDiagnostics.Hotspot.TimelinePlace),
+            ("TimelineRead(时间线读取)", SolverDiagnostics.Hotspot.TimelineRead),
+            // 2026-10-20 十/十一次定位：占用窗 COW「拷」还是「搬」、`BatchPlanTrial` 那 31.5 s 黑盒。
+            ("  └DetachCopy(COW深拷)", SolverDiagnostics.Hotspot.DetachCopy),
+            ("  └DetachRemove(二分+搬移)", SolverDiagnostics.Hotspot.DetachRemove),
+            ("  └OccCopy(COW深拷)", SolverDiagnostics.Hotspot.OccCopy),
+            ("  └OccInsertPos(二分+插入)", SolverDiagnostics.Hotspot.OccInsertPos),
+            ("  └TrialPrep(试排前准备)", SolverDiagnostics.Hotspot.TrialPrep),
+            ("  └BatchAdopt(择优+换回)", SolverDiagnostics.Hotspot.BatchAdopt),
+            ("    └PrepDirection", SolverDiagnostics.Hotspot.PrepDirection),
+            ("    └PrepIndex(两张O(N)索引)", SolverDiagnostics.Hotspot.PrepIndex),
+            ("      └批分组整表重建", SolverDiagnostics.Hotspot.BatchGroupFullRebuild),
+            ("      └批分组增量", SolverDiagnostics.Hotspot.BatchGroupIncremental),
+            ("      └采纳前对齐(二十七刀)", SolverDiagnostics.Hotspot.BatchGroupAdoptReconcile),
+            ("      └试排副本独立建(二十八刀)", SolverDiagnostics.Hotspot.BatchGroupTrialFresh),
+            ("      └试排副本覆盖层补尾(二十八刀)", SolverDiagnostics.Hotspot.BatchGroupTrialOverlay),
+            ("  └EnsureOwnDelta(时间线COW分离)", SolverDiagnostics.Hotspot.EnsureOwnDelta),
+            // 2026-10-20 二十四次定位：Phase4（5.5 s / 18.7%）此前零埋点，切成三块。
+            ("Phase4Prep(修复前准备)    ", SolverDiagnostics.Hotspot.Phase4Prep),
+            ("Phase4TrySwitch(修复放置)  ", SolverDiagnostics.Hotspot.Phase4TrySwitch),
+            ("Phase4Bookkeep(修复收尾)   ", SolverDiagnostics.Hotspot.Phase4Bookkeep),
+            // 2026-10-20 二十六次定位：Phase5（3.1 s / 13%）此前零埋点，按 Compress 调用次序切七段。
+            ("Phase5CompactGaps(压实)   ", SolverDiagnostics.Hotspot.Phase5CompactGaps),
+            ("Phase5SetupSeq(Setup序列) ", SolverDiagnostics.Hotspot.Phase5SetupSeq),
+            ("Phase5Terminal(末端构成)   ", SolverDiagnostics.Hotspot.Phase5Terminal),
+            ("Phase5Deps(任务依赖)       ", SolverDiagnostics.Hotspot.Phase5Deps),
+            ("Phase5Unsched(未排清单)    ", SolverDiagnostics.Hotspot.Phase5Unsched),
+            ("Phase5Shares(份额生成)     ", SolverDiagnostics.Hotspot.Phase5Shares),
+            ("Phase5Validate(硬校验)     ", SolverDiagnostics.Hotspot.Phase5Validate),
+            ("  └P2未排循环(三张根因)     ", SolverDiagnostics.Hotspot.Phase5UnschedP2),
+            ("  └P4未排循环(Any全表扫)   ", SolverDiagnostics.Hotspot.Phase5UnschedP4),
+            ("  └未排量汇总               ", SolverDiagnostics.Hotspot.Phase5UnschedAgg),
+            ("    └日历工序全表LINQ        ", SolverDiagnostics.Hotspot.Phase5CalendarScan),
+            ("  └压实准备(占用/不可移动)   ", SolverDiagnostics.Hotspot.Phase5CompactPrep),
+            ("  └压实索引(TaskIndex)      ", SolverDiagnostics.Hotspot.Phase5CompactIndex),
+            ("  └压实主循环               ", SolverDiagnostics.Hotspot.Phase5CompactLoop),
+            ("    └OccCopy真深拷(其余=查表) ", SolverDiagnostics.Hotspot.OccCopyReal),
+            // 2026-10-20 二十八次定位：ScheduleForward 7.9 s（35%）此前只有内部 FindForwardSlot 有埋点。
+            ("  └FwdPreamble(物料可用)   ", SolverDiagnostics.Hotspot.ScheduleFwdPreamble),
+            ("  └FwdSetup(动态Setup找槽) ", SolverDiagnostics.Hotspot.ScheduleFwdSetup),
+            ("  └FwdBookkeep(落槽记账)   ", SolverDiagnostics.Hotspot.ScheduleFwdBookkeep),
+        };
+        foreach (var (name, slot, _) in hotspots.Select(h => (h.Name, h.Slot, Ms: counters.HotspotMs(h.Slot)))
+                                                .OrderByDescending(h => h.Ms))
+        {
+            double pct = phaseSum > 0 ? counters.HotspotMs(slot) / phaseSum * 100.0 : 0;
+            long calls = counters.HotspotCallCount(slot);
+            double perCallUs = calls > 0 ? counters.HotspotMs(slot) * 1000.0 / calls : 0;
+            _output.WriteLine($"        [{name,-24}] {counters.HotspotMs(slot),12:N0} ms  ({pct,5:F1}% of ΣPhase)"
+                            + $"  次数={calls,10:N0}  每次={perCallUs,9:F2} µs");
+        }
+
+        // ── 2026-10-19 四次定位：**Phase2 逐段拆解**（把那 31% 的空白切到无处可藏）──
+        //   口径：`Phase2Ms` 由 `FiniteCapacitySolver` 的 `StartPhase/EndPhase(2)` 实测，包住整个 `Schedule()`。
+        //   `BatchPlanTrial` 与 `LandingRun` 是 `RunBatchPlan` 的**两个不同调用点**，二者**不相交**，
+        //   且都是逐需求循环体的直接子项 ⇒ 残差 = 循环体内其余未埋部分。
+        //   ⚠ `SchedulePreamble` 为**全 Run 累计**：Phase4 兜底排程（`PhaseFourLocalRepair.cs:614`）若触发，
+        //     也会再调一次 `Schedule()`，其耗时同样计入本槽 —— 故残差栏须读作「上界」。
+        {
+            double p2 = counters.Phase2Ms;
+            double preamble = counters.HotspotMs(SolverDiagnostics.Hotspot.SchedulePreamble);
+            double trial = counters.HotspotMs(SolverDiagnostics.Hotspot.BatchPlanTrial);
+            double landing = counters.HotspotMs(SolverDiagnostics.Hotspot.LandingRun);
+            double residual = p2 - preamble - trial - landing;
+            double Pct(double v) => p2 > 0 ? v / p2 * 100.0 : 0;
+            _output.WriteLine("        ── Phase2 逐段拆解（口径：Phase2Ms，含 Phase4 兜底再排的累计）──");
+            _output.WriteLine($"          Phase2Ms                  {p2,12:N0} ms  (100.0% of Phase2)");
+            _output.WriteLine($"          ├ SchedulePreamble(循环外) {preamble,11:N0} ms  ({Pct(preamble),5:F1}%)");
+            _output.WriteLine($"          ├ BatchPlanTrial(候选试排) {trial,11:N0} ms  ({Pct(trial),5:F1}%)  次数={counters.HotspotCallCount(SolverDiagnostics.Hotspot.BatchPlanTrial):N0}");
+            _output.WriteLine($"          ├ LandingRun(落定跑)       {landing,11:N0} ms  ({Pct(landing),5:F1}%)  次数={counters.HotspotCallCount(SolverDiagnostics.Hotspot.LandingRun):N0}");
+            _output.WriteLine($"          └ 残差(循环内未埋)         {residual,11:N0} ms  ({Pct(residual),5:F1}%)");
+        }
+        _output.WriteLine($"  业务签名: {BusinessSignature(result)}");
+        _output.WriteLine($"  内存/GC: 分配={allocatedBytes / 1024.0 / 1024.0:N1} MB"
+                        + $"  Gen0={gc0:N0}  Gen1={gc1:N0}  Gen2={gc2:N0}"
+                        + $"  分配/单条={(result.FinalTasks.Count == 0 ? 0 : (double)allocatedBytes / result.FinalTasks.Count / 1024.0):N1} KB");
+        // 2026-10-19：**GC 暂停总时长** —— 判断「分配量大 ≠ GC 慢」的关键量。
+        //   Gen0 回收只扫**存活**对象 ⇒ 大量朝生夕死的垃圾可能很便宜；不看这一项就会误把分配量当耗时。
+        _output.WriteLine($"  GC暂停总时长: {gcPause.TotalMilliseconds:N0} ms"
+                        + $"  （占 ΣPhase 的 {(phaseSum > 0 ? gcPause.TotalMilliseconds / phaseSum * 100.0 : 0):F1}%）");
+        // ── 2026-10-19 **更正**：本行原先直接比较「本次墙钟 ≤ 900,000 ms ⇒ ✅ 达标」，这是**假安心** ——
+        //   8k 档只需 46 s，恒判「达标」，与「10 万 Task」毫无关系。
+        //   冻结红线（PM 冻结文档 `20261016/03_...业务说明_v2.0.md:221`）是：
+        //     「**约 10 万 Task** / 夜间 FULL / **约 15 分钟**收敛」⇒ 判据必须在**10 万 Task 规模**上取。
+        //   ⚠ 实测增长为**超线性**：FinalTask 5,634→11,124（×1.974）时 ΣPhase 9,643→46,300 ms（×4.80）
+        //     ⇒ 拟合指数 = log(4.80)/log(1.974) ≈ **2.31**（`正式基准_规模扫描_热点定位` 实测，非理论值）。
+        //   ⇒ **线性外推（单条成本 × 任务数）不成立**，会把 2 小时说成 7 分钟。本行**两种外推并列**，
+        //     并标明哪一种是实测标定的 —— 免得又被拿去当「达标」结论。
+        double n = result.FinalTasks.Count;
+        double perTaskMs = n == 0 ? 0 : (double)totalSw.ElapsedMilliseconds / n;
+        double linearTo100k = perTaskMs * 100_000;
+        double superlinearTo100k = n > 0 ? totalSw.ElapsedMilliseconds * Math.Pow(100_000.0 / n, MeasuredGrowthExponent) : 0;
+        _output.WriteLine($"  本档墙钟: {totalSw.ElapsedMilliseconds:N0} ms"
+                        + $"   单条成本={perTaskMs:F2} ms/Task");
+        _output.WriteLine($"  ⚠ 10万Task外推（**不是**本档实测，本档 N={n:N0}）:"
+                        + $"  线性={linearTo100k / 900_000:F1}× 红线"
+                        + $"   按实测 N^{MeasuredGrowthExponent:F2}={superlinearTo100k / 900_000:F1}× 红线"
+                        + "   ⇒ 线性外推**不成立**，以实测指数为准");
+        _output.WriteLine("");
+
+        Assert.True(result.Success, result.ErrorMessage);
+    }
+
+    /// <summary>FinalTask 上出现的**不同执行批键**数量（0 批键计 1 类）。</summary>
+    private static int ExecutionBatchCount(DomainSolveResult r)
+        => r.FinalTasks.Select(t => t.ExecutionBatchDraftKey ?? "<null>").Distinct(StringComparer.Ordinal).Count();
+
+    /// <summary>FinalTask 上实际落定的**不同 (RouteCode, PathId)** 数量。</summary>
+    private static int RoutingUsedCount(DomainSolveResult r)
+        => r.FinalTasks.Select(t => (t.RouteCode, t.PathId)).Distinct().Count();
+
+    /// <summary>
+    /// **业务结果签名**（§十五 第 7 项：优化前后必须一致）。
+    /// 覆盖 0号位 点名的「FinalTask数量、Route/Path、Resource、Start/End、TaskShare、Unscheduled」；
+    /// 任一因「提速」发生未授权变化 ⇒ 签名不同 ⇒ 可被机器检出。
+    ///
+    /// ⚠ **不得使用 `FinalDraftId`**：它是 `Guid.NewGuid().ToString()`（`PhaseTwoInitialScheduler.cs:138`
+    ///   等 5 处），**每次运行都不同** ⇒ 直接用它既让排序随机、又让签名跨进程不可比
+    ///   （首版签名因此失效：同参两次跑计数/Σ 全同而 hash 不同）。
+    ///   故任务身份改用**稳定业务复合键**（来源需求 + 工序 + 路径 + 批键 + 资源）。
+    /// </summary>
+    internal static string BusinessSignature(DomainSolveResult r)
+    {
+        string TaskKey(FinalTaskDraft t)
+            => $"{t.SourceDraftId}|{t.OperationCode}|{t.StageCode}|{t.RouteCode}|{t.PathId}"
+             + $"|{t.ExecutionBatchDraftKey}|{t.ResourceId}|{t.Quantity}";
+
+        var tasks = string.Join(";", r.FinalTasks
+            .Select(t => $"{TaskKey(t)}|{t.PlannedStartTime:O}|{t.PlannedEndTime:O}")
+            .OrderBy(s => s, StringComparer.Ordinal));
+
+        // 份额：把指向随机 Guid 的 FinalDraftId 翻译成稳定任务键，再排序。
+        var keyById = r.FinalTasks.ToDictionary(t => t.FinalDraftId, TaskKey, StringComparer.Ordinal);
+        var shares = string.Join(";", r.AllocationShares
+            .Select(s => $"{s.AllocationSequence}|{(keyById.TryGetValue(s.FinalDraftId, out var k) ? k : "?")}|{s.ComponentQty}")
+            .OrderBy(s => s, StringComparer.Ordinal));
+
+        var unscheduled = string.Join(";", r.UnscheduledTasks
+            .Select(u => $"{u.DraftId}|{u.Reason}")
+            .OrderBy(s => s, StringComparer.Ordinal));
+
+        return $"T={r.FinalTasks.Count};S={r.AllocationShares.Count};U={r.UnscheduledTasks.Count}"
+             + $";ΣShare={r.AllocationShares.Sum(s => s.ComponentQty):F3}"
+             + $";ΣQty={r.FinalTasks.Sum(t => t.Quantity):F3}"
+             + $";hash={StableHash(tasks + "#" + shares + "#" + unscheduled)}";
+    }
+
+    /// <summary>FNV-1a 64 位（确定性、跨进程稳定；`string.GetHashCode` 有随机化，不可用于签名）。</summary>
+    private static string StableHash(string s)
+    {
+        ulong h = 14695981039346656037UL;
+        foreach (char c in s)
+        {
+            h ^= c;
+            h *= 1099511628211UL;
+        }
+        return h.ToString("X16");
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 场景构造 A：**简化趋势基准**（单 Operation / 单 Path / 大窗口）
+    //   只用于纯算法趋势对照；**不得**用于 15 分钟验收（§十一）。
+    //   ⚠ 本轮**必须**补 `BatchPolicies`：否则 C 桶 `BATCH_POLICY_MISSING` Fail Closed ⇒ 工装不可用（§八）。
+    // ═══════════════════════════════════════════════════════════════════════
+
+    public static DomainSolveRequest BuildScenario(
+        int resources, int tasksPerResource, double ruleDensity, string direction, long seed,
+        int searchBudget = 500, int maxStaleTries = 50, int materialPool = 500)
+    {
+        var rng = new DeterministicRandom(seed);
+        var planningStart = new DateTime(2026, 10, 1);
+        var planningEnd = planningStart.AddDays(90);
+
+        int demandCount = resources * tasksPerResource;
+        int poolSize = Math.Min(materialPool, demandCount);
+
+        var demands = new List<LogicalProductionDemand>(demandCount);
+        var ops = new List<RoutingOperation>(poolSize);
+        var els = new List<OperationResourceEligibility>(demandCount * 2);
+        var deptContexts = new List<MaterialStageDepartmentContextDto>(poolSize);
+
+        var durationByMaterial = new Dictionary<int, int>();
+        for (int m = 1; m <= poolSize; m++)
+        {
+            int duration = 30 + rng.Next(31);   // 30~60 min
+            durationByMaterial[m] = duration;
+            ops.Add(new RoutingOperation
+            {
+                MaterialId = m,
+                ProductionDepartmentId = 100,
+                RouteCode = "DEFAULT",
+                OperationCode = "OP10",
+                StageCode = "STAGE1",
+                StandardDuration = duration,
+                SetupTime = 0m   // 已废止字段，置 0（规则查找是唯一 Setup 来源）
+            });
+            int primaryRes = (m % resources) + 1;
+            int backupRes = ((m + 1) % resources) + 1;
+            els.Add(MakeEligibility(m, primaryRes, 1));
+            if (backupRes != primaryRes)
+                els.Add(MakeEligibility(m, backupRes, 2));
+            deptContexts.Add(new MaterialStageDepartmentContextDto
+            {
+                MaterialId = m,
+                StageCode = "STAGE1",
+                ProductionDepartmentId = 100
+            });
+        }
+
+        for (int i = 0; i < demandCount; i++)
+        {
+            int materialId = (i % poolSize) + 1;          // 物料池循环 → 同产品重复生产
+            int dueDay = 5 + rng.Next(81);                // 交期 5~85 天（部分紧张）
+
+            demands.Add(new LogicalProductionDemand
+            {
+                LogicalDemandKey = $"D{i + 1}",
+                PlanVersionId = 1L,
+                DomainKey = "BENCH",
+                AllocationSequence = i + 1,
+                DemandKey = $"D{i + 1}",
+                MaterialId = materialId,
+                FactoryId = 1,
+                NetOutputQty = 1m,
+                PlannedProcessQty = 1m,
+                RequiredAvailableTime = planningStart.AddDays(dueDay),
+                DemandSequence = i + 1,
+                // ⚠ **必须给 StartStageCode**：1号位 按 `(MaterialId, StartStageCode)` 从
+                //   `MaterialStageDepartmentContexts` 反查 deptId，再按 `(MaterialId, deptId)` 精确命中 BatchPolicy。
+                //   不给 ⇒ deptId=null ⇒ 永不命中 ⇒ C 桶全判 `BATCH_POLICY_MISSING` 而 Fail Closed（0 产出）。
+                StartStageCode = "STAGE1"
+            });
+        }
+
+        var resourceDefs = new List<ResourceDefinition>(resources);
+        var calendarSlots = new List<ResourceCalendarSlot>(resources);
+        for (int r = 1; r <= resources; r++)
+        {
+            resourceDefs.Add(new ResourceDefinition
+            {
+                ResourceId = r,
+                ResourceCode = $"R{r}",
+                FactoryCode = "F1",
+                Capacity = 1m
+            });
+            // 简化基准口径：整计划期单窗口 7×24（**正式基准**用班次日历，见 BuildRealisticScenario）
+            calendarSlots.Add(new ResourceCalendarSlot
+            {
+                ResourceId = r,
+                Start = planningStart,
+                End = planningEnd,
+                IsAvailable = true
+            });
+        }
+
+        var rules = BuildSetupRules(rng, resources, poolSize, ruleDensity, stages: 1);
+
+        return new DomainSolveRequest
+        {
+            PlanVersionId = 1,
+            ScheduleRunId = seed,
+            DomainKey = "BENCH",
+            PlanningStart = planningStart,
+            PlanningEnd = planningEnd,
+            LogicalProductionDemands = demands,
+            RoutingOperations = ops,
+            OperationResourceEligibility = els,
+            MaterialStageDepartmentContexts = deptContexts,
+            Resources = resourceDefs,
+            CalendarSlots = calendarSlots,
+            StrategySnapshot = new SolverStrategySnapshot
+            {
+                Parameters = new FiniteCapacityParameters
+                {
+                    SchedulingDirection = direction,
+                    AllowMerge = false,
+                    AllowSplit = false
+                },
+                SolverStrategy = new SolverStrategyBlock
+                {
+                    Setup = new SetupParams
+                    {
+                        SetupSearchBudget = searchBudget,
+                        SetupMaxNeighborhoodTries = maxStaleTries
+                    }
+                },
+                SetupTransitionRules = rules,
+                // §八 P0-01：C 桶必须显式给出有效 Batch Policy，否则 `BATCH_POLICY_MISSING` Fail Closed。
+                // ⚠ **部门不得填 null**（AUD-1-004，0号位 2026-10-10 §3）：正式生效策略只认
+                //   `MaterialId + 明确 ProductionDepartmentId` 精确匹配，NULL 部门行是**历史兼容**记录、
+                //   已被 1号位 明令不得在 Solver 里复活成「对所有部门生效的默认策略」。
+                //   （投影端 2/3号位 亦按 `HasValue` 排除 NULL 部门行 ⇒ 真实输入里根本不会出现这种行。）
+                BatchPolicies = Enumerable.Range(1, poolSize)
+                    .Select(m => new BatchPolicyRuleSnapshot
+                    {
+                        MaterialId = m,
+                        ProductionDepartmentId = 100,   // = 上面 deptContexts / ops 用的部门
+                        MinExecutionBatchQty = null,
+                        MaxExecutionBatchQty = null,
+                        AllowSplit = false,
+                        AllowMerge = false
+                    })
+                    .ToArray()
+            }
+        };
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 场景构造 B：**正式基准**（§十一 全要素）
+    //   BatchPolicies / 真实 RouteCode+PathId / 多 Routing / 1..N Execution Batch /
+    //   多 Operation / 真实班次 Calendar / Setup 规则 / PreferredResource / A/B+C 混合
+    // ═══════════════════════════════════════════════════════════════════════
+
+    /// <summary>正式场景形态常量：每个物料 3 道工序（3 个 Stage）。</summary>
+    private static readonly (string Op, string Stage)[] Ops =
+    {
+        ("OP10", "STAGE1"), ("OP20", "STAGE2"), ("OP30", "STAGE3")
+    };
+
+    private const int Dept = 100;
+
+    /// <summary>
+    /// **正式 100k / 90 天 FULL 场景**（§十一）。
+    /// </summary>
+    /// <param name="finalTaskTarget">目标 FinalTask 数（需求数 = target / 3，每需求 3 工序）。</param>
+    /// <param name="resources">资源（机台）数。</param>
+    /// <param name="seed">确定性种子（同参同景可重放）。</param>
+    /// <param name="maxBatchQty">`BatchPolicy.MaxExecutionBatchQty` ⇒ 需求批数 = `ceil(Qty / maxBatchQty)`（1..N）。</param>
+    /// <param name="continuationRatio">A/B 桶（`IsContinuation`，固定 Route/Path）占比。</param>
+    /// <param name="preferredRatio">带 `PreferredResourceCode` 软偏好的需求占比（仅 C 桶）。</param>
+    /// <param name="materialPool">物料池大小（同产品重复度 = Setup 序列优化增益来源）。</param>
+    /// <param name="ruleDensity">Setup EXACT 规则密度。</param>
+    /// <param name="runScope">可选 Run 级局部重排范围投影。**非 null 且 `ChangedResourceIds` 非空 ⇒
+    ///   `PhaseFourLocalRepair.Repair` 走 `RepairWithPropagation` 分支**（`PhaseFourLocalRepair.cs:50`）；
+    ///   旧规模扫描恒传 null ⇒ 走 `RepairUnscheduledDemands` ⇒ **传播路径从未被压测覆盖**。</param>
+    public static DomainSolveRequest BuildRealisticScenario(
+        int finalTaskTarget,
+        int resources,
+        long seed,
+        int maxBatchQty = 2,
+        double continuationRatio = 0.30,
+        double preferredRatio = 0.20,
+        int materialPool = 500,
+        double ruleDensity = 0.01,
+        RunScope? runScope = null)
+    {
+        var rng = new DeterministicRandom(seed);
+        var planningStart = new DateTime(2026, 10, 1);
+        var planningEnd = planningStart.AddDays(90);
+
+        int demandCount = Math.Max(1, finalTaskTarget / Ops.Length);
+        int poolSize = Math.Max(1, Math.Min(materialPool, demandCount));
+
+        var ops = new List<RoutingOperation>(poolSize * Ops.Length * 2);
+        var deps = new List<RoutingDependency>(poolSize * Ops.Length);
+        var els = new List<OperationResourceEligibility>(poolSize * Ops.Length * 2);
+        var deptContexts = new List<MaterialStageDepartmentContextDto>(poolSize * Ops.Length);
+        var policies = new List<BatchPolicyRuleSnapshot>(poolSize);
+
+        // 物料级主数据：每个物料 2 条 Path（PathId=1 主 / PathId=2 备），RouteCode 真实（非 DEFAULT）
+        for (int m = 1; m <= poolSize; m++)
+        {
+            string routeCode = $"RT{m}";
+            for (int s = 0; s < Ops.Length; s++)
+            {
+                var (opCode, stageCode) = Ops[s];
+                deptContexts.Add(new MaterialStageDepartmentContextDto
+                {
+                    MaterialId = m, StageCode = stageCode, ProductionDepartmentId = Dept
+                });
+
+                for (int pathId = 1; pathId <= 2; pathId++)
+                {
+                    ops.Add(new RoutingOperation
+                    {
+                        MaterialId = m,
+                        ProductionDepartmentId = Dept,
+                        RouteCode = routeCode,
+                        PathId = pathId,
+                        OperationCode = opCode,
+                        StageCode = stageCode,
+                        StandardDuration = 20 + rng.Next(41),   // 20~60 min
+                        OperationPlanningMode = "FINITE_RESOURCE",
+                        SetupTime = 0m
+                    });
+
+                    els.Add(new OperationResourceEligibility
+                    {
+                        MaterialId = m,
+                        ProductionDepartmentId = Dept,
+                        RouteCode = routeCode,
+                        PathId = pathId,
+                        OperationCode = opCode,
+                        ResourceId = ResourceFor(m, s, pathId, resources),
+                        Priority = pathId == 1 ? 1 : 2,
+                        CapacityFactor = 1m,
+                        IsPrimary = pathId == 1
+                    });
+                }
+
+                // 同 Path 内工序链（PathId 1 与 2 各一条）
+                for (int pathId = 1; pathId <= 2; pathId++)
+                {
+                    if (s == 0) continue;
+                    deps.Add(new RoutingDependency
+                    {
+                        MaterialId = m,
+                        ProductionDepartmentId = Dept,
+                        RouteCode = routeCode,
+                        PathId = pathId,
+                        FromOperationCode = Ops[s - 1].Op,
+                        ToOperationCode = opCode
+                    });
+                }
+            }
+
+            // 1..N Execution Batch：AllowSplit + MaxExecutionBatchQty ⇒ 批数 = ceil(Qty / Max)
+            // ⚠ 部门**必须明确**（AUD-1-004）；填 null 会让全部 C 桶需求静默 fail-closed。
+            policies.Add(new BatchPolicyRuleSnapshot
+            {
+                MaterialId = m,
+                ProductionDepartmentId = Dept,
+                MinExecutionBatchQty = null,
+                MaxExecutionBatchQty = maxBatchQty,
+                AllowSplit = true,
+                AllowMerge = true
+            });
+        }
+
+        var demands = new List<LogicalProductionDemand>(demandCount);
+        for (int i = 0; i < demandCount; i++)
+        {
+            int materialId = (i % poolSize) + 1;
+            int dueDay = 5 + rng.Next(81);
+            // 数量 1..4 ⇒ 配合 MaxExecutionBatchQty 产生 1..N 执行批
+            decimal qty = 1m + rng.Next(4);
+
+            bool isContinuation = Ratio(rng) < continuationRatio;
+            string routeCode = $"RT{materialId}";
+            int pathId = 1 + rng.Next(2);
+
+            demands.Add(new LogicalProductionDemand
+            {
+                LogicalDemandKey = $"D{i + 1}",
+                PlanVersionId = 1L,
+                DomainKey = "BENCH",
+                AllocationSequence = i + 1,
+                DemandKey = $"D{i + 1}",
+                MaterialId = materialId,
+                FactoryId = 1,
+                NetOutputQty = qty,
+                PlannedProcessQty = qty,
+                RequiredAvailableTime = planningStart.AddDays(dueDay),
+                DemandSequence = i + 1,
+                // ⚠ 与简化工装同理：C 桶必须有 StartStageCode 才能反查到部门、命中 BatchPolicy。
+                StartStageCode = Ops[0].Stage,
+                // A/B 桶：连续份额，必须带**固定** Route/Path（否则 Fail Closed，见 P0-05）
+                IsContinuation = isContinuation,
+                NoSplitMerge = isContinuation,
+                ContinuationKey = isContinuation ? $"CK{i + 1}" : null,
+                RouteCode = isContinuation ? routeCode : null,
+                PathId = isContinuation ? pathId : null,
+                // C 桶软偏好（仅非连续需求；资源连续性软偏好，只进次级不 Hard Lock）
+                PreferredResourceCode = !isContinuation && Ratio(rng) < preferredRatio
+                    ? $"R{ResourceFor(materialId, 0, 1, resources)}"
+                    : null
+            });
+        }
+
+        var resourceDefs = new List<ResourceDefinition>(resources);
+        var calendarSlots = new List<ResourceCalendarSlot>(resources * 180);
+        for (int r = 1; r <= resources; r++)
+        {
+            resourceDefs.Add(new ResourceDefinition
+            {
+                ResourceId = r, ResourceCode = $"R{r}", FactoryCode = "F1", Capacity = 1m
+            });
+
+            // **真实班次 Calendar**：每天两班 08:00-12:00 / 13:00-17:00，共 90 天 × 2 = 180 窗
+            for (int d = 0; d < 90; d++)
+            {
+                var day = planningStart.AddDays(d);
+                calendarSlots.Add(new ResourceCalendarSlot
+                {
+                    ResourceId = r, Start = day.AddHours(8), End = day.AddHours(12), IsAvailable = true
+                });
+                calendarSlots.Add(new ResourceCalendarSlot
+                {
+                    ResourceId = r, Start = day.AddHours(13), End = day.AddHours(17), IsAvailable = true
+                });
+            }
+        }
+
+        var rules = BuildSetupRules(rng, resources, poolSize, ruleDensity, stages: Ops.Length);
+
+        return new DomainSolveRequest
+        {
+            PlanVersionId = 1,
+            ScheduleRunId = seed,
+            DomainKey = "BENCH",
+            PlanningStart = planningStart,
+            PlanningEnd = planningEnd,
+            LogicalProductionDemands = demands,
+            RoutingOperations = ops,
+            RoutingDependencies = deps,
+            OperationResourceEligibility = els,
+            MaterialStageDepartmentContexts = deptContexts,
+            ExecutionConstraints = Array.Empty<ExecutionConstraint>(),
+            RunScope = runScope,
+            Resources = resourceDefs,
+            CalendarSlots = calendarSlots,
+            StrategySnapshot = new SolverStrategySnapshot
+            {
+                Parameters = new FiniteCapacityParameters
+                {
+                    SchedulingDirection = "AUTO",   // 正式默认：AUTO 由上下文自决（B-005）
+                    AllowMerge = true,
+                    AllowSplit = true
+                },
+                SolverStrategy = new SolverStrategyBlock
+                {
+                    Setup = new SetupParams
+                    {
+                        SetupSearchBudget = 500,
+                        SetupMaxNeighborhoodTries = 50
+                    }
+                },
+                SetupTransitionRules = rules,
+                BatchPolicies = policies.ToArray()
+            }
+        };
+    }
+
+    /// <summary>确定性资源分配：同物料同工序的 Path1/Path2 落在**不同**资源上。</summary>
+    private static int ResourceFor(int materialId, int stageIndex, int pathId, int resources)
+        => ((materialId * 7 + stageIndex * 13 + pathId * 101) % resources) + 1;
+
+    /// <summary>`DeterministicRandom` → [0,1) 比例（LCG 只有整数接口，这里做确定性折算）。</summary>
+    private static double Ratio(DeterministicRandom rng) => rng.Next(10_000) / 10_000.0;
+
+    /// <summary>Setup 规则：EXACT 物料对按密度 + 每（资源 × Stage × OP）DEFAULT=30。</summary>
+    private static List<SetupTransitionRuleSnapshot> BuildSetupRules(
+        DeterministicRandom rng, int resources, int poolSize, double ruleDensity, int stages)
+    {
+        var rules = new List<SetupTransitionRuleSnapshot>();
+
+        // EXACT 只在 STAGE1/OP10 上铺（规则面 = 物料池；同产品重复生产形态下全部有效）
+        for (int a = 1; a <= poolSize; a++)
+        {
+            for (int b = 1; b <= poolSize; b++)
+            {
+                if (a == b) continue;
+                if (rng.Next(10000) >= ruleDensity * 10000) continue;
+                rules.Add(new SetupTransitionRuleSnapshot
+                {
+                    ProductionDepartmentId = Dept,
+                    StageCode = "STAGE1",
+                    OperationCode = "OP10",
+                    ResourceId = (a % resources) + 1,
+                    FromMaterialId = a,
+                    ToMaterialId = b,
+                    RuleType = "EXACT",
+                    SetupMinutes = 10 + rng.Next(51)
+                });
+            }
+        }
+
+        // 每（资源 × Stage × OP）一条 DEFAULT，保证**任意**资源上的换型都有兜底规则（不静默 0）
+        for (int r = 1; r <= resources; r++)
+        {
+            for (int s = 0; s < stages; s++)
+            {
+                var (opCode, stageCode) = Ops[s];
+                rules.Add(new SetupTransitionRuleSnapshot
+                {
+                    ProductionDepartmentId = Dept,
+                    StageCode = stageCode,
+                    OperationCode = opCode,
+                    ResourceId = r,
+                    RuleType = "DEFAULT",
+                    SetupMinutes = 30m
+                });
+            }
+        }
+
+        return rules;
+    }
+
+    private static OperationResourceEligibility MakeEligibility(int materialId, int resourceId, int priority)
+        => new OperationResourceEligibility
+        {
+            MaterialId = materialId,
+            ProductionDepartmentId = 100,
+            RouteCode = "DEFAULT",
+            OperationCode = "OP10",
+            ResourceId = resourceId,
+            Priority = priority,
+            CapacityFactor = 1m
+        };
+
+    private static int EnvInt(string name, int fallback)
+        => int.TryParse(Environment.GetEnvironmentVariable(name), out var v) && v > 0 ? v : fallback;
+
+    private static double EnvDouble(string name, double fallback)
+        => double.TryParse(Environment.GetEnvironmentVariable(name), out var v) && v > 0 ? v : fallback;
+}

@@ -1,0 +1,370 @@
+/**
+ * APS V1 4号位 — 独立 axios 实例 + JWT 注入 + 401 自动刷新
+ *
+ * 设计动机：
+ *  - 项目原 @/axios 的 baseURL 由 VITE_API_BASE_PATH 全局控制，改它会污染其它非 APS 接口
+ *  - 本实例独立 baseURL（VITE_APS_API_BASE_URL，默认 http://localhost:5163）
+ *  - 401 自动 refresh：拦截器检测 accessToken 过期 → 调 /api/auth/refresh → 重放原请求
+ *
+ * @see 审核报告 §十六.4↔3 + §十七.17（3号位 接管认证）
+ * @see lps/LPS.APS.Web/Controllers/AuthController.cs（login / refresh / me / logout）
+ *
+ * 不修改项目原 src/axios/*（4号位 硬约束：lps/ 下不动；项目 axios 也保持不动以免影响 mock）
+ */
+
+import axios, {
+  AxiosError,
+  type AxiosInstance,
+  type AxiosResponse,
+  type InternalAxiosRequestConfig
+} from 'axios'
+import { ElMessage } from 'element-plus'
+import type { ApiResponse, IsoDateTime } from './types'
+import { isApsSuccessCode } from './types'
+import { useUserStoreWithOut } from '@/store/modules/user'
+
+/** APS 后端 baseURL（来自 .env.dev / .env.pro 的 VITE_APS_API_BASE_URL）
+ *  - dev 默认 http://localhost:5163（Program.cs http profile）
+ *  - pro 由部署侧配置（如 https://aps.example.com）
+ */
+export const APS_API_BASE_URL = import.meta.env.VITE_APS_API_BASE_URL || 'http://localhost:5163'
+
+/** 业务错误（含 traceId，便于排错） */
+export class ApiError extends Error {
+  readonly code: number
+  readonly traceId?: string
+  readonly timestamp?: IsoDateTime
+
+  constructor(message: string, code: number, traceId?: string, timestamp?: IsoDateTime) {
+    super(message)
+    this.name = 'ApiError'
+    this.code = code
+    this.traceId = traceId
+    this.timestamp = timestamp
+  }
+}
+
+/** 内部：把 IResponse 强制收敛为 ApiResponse */
+function unwrap<T>(raw: unknown): T {
+  const anyRaw = raw as { data?: ApiResponse<T> } | undefined
+  const payload = (anyRaw?.data ?? raw) as ApiResponse<T> | undefined
+  if (!payload) {
+    throw new ApiError('响应数据为空', 500)
+  }
+  if (!isApsSuccessCode(payload.code)) {
+    throw new ApiError(
+      payload.message || '请求失败',
+      payload.code,
+      payload.traceId,
+      payload.timestamp
+    )
+  }
+  return (payload.data ?? (null as unknown)) as T
+}
+
+export interface RequestOptions {
+  url: string
+  /**
+   * 查询参数。传 `URLSearchParams` 可保留**重复键**（如 `resourceIds=1&resourceIds=2`）——
+   * 后端签名是 `int[]` 时只认这种形式：axios 默认的 `resourceIds[]=1` 会被 ASP.NET Core
+   * **静默忽略**（实测返回全量），逗号分隔则 422。
+   */
+  params?: Record<string, unknown> | URLSearchParams
+  data?: unknown
+  headers?: Record<string, string>
+  responseType?: 'json' | 'blob' | 'arraybuffer' | 'text'
+  /** 单请求超时（ms），不传则走实例默认 30000 */
+  timeout?: number
+  /** 关闭全局错误 toast，由调用方自行呈现。用于后端 message 含内部术语、需改写为大白话的端点 */
+  silent?: boolean
+  /**
+   * 出错时**不整页跳 /500**，改为把错误抛给调用方在页内呈现。
+   *
+   * 何时用：页面自己已经有错误位（如订单列表的 `listError` → ElAlert「加载失败：…」），
+   * 而请求失败时用户**已经填好的筛选、勾选、页码不该丢**。
+   * 全局默认行为是 `window.location.replace('/500')`（系统级兜底）——
+   * 对「列表查不动」这种局部失败代价太大（用户回到起点）。
+   * 5号位 2026-10-31 回执 §六-2 明确支持前端这么改（与性能修复无关，是错误处理本身的问题）。
+   */
+  noErrorRedirect?: boolean
+  /** 取消信号（切版本/切时间窗/离开页面时中止上一次请求，避免"前端放弃、后端白算"） */
+  signal?: AbortSignal
+}
+
+/** 随 axios config 透传的标记（axios 的 config 类型无索引签名，需自行声明） */
+type RequestFlags = { silent?: boolean; noErrorRedirect?: boolean }
+
+/** 只在显式开启时下发标记，避免每个 config 都多一个无用字段 */
+function requestFlags(opts: RequestOptions): RequestFlags {
+  return {
+    ...(opts.silent ? { silent: true as const } : {}),
+    ...(opts.noErrorRedirect ? { noErrorRedirect: true as const } : {})
+  }
+}
+
+/** 标记是否正在 refresh（防止多个 401 同时触发 refresh 风暴） */
+let refreshing: Promise<string> | null = null
+
+/** 创建独立 axios 实例（每次新调用都新建，确保 401 重放拿到的实例带新 token） */
+function createInstance(): AxiosInstance {
+  const instance = axios.create({
+    baseURL: APS_API_BASE_URL,
+    timeout: 30000
+  })
+
+  // 请求拦截：自动注入 JWT
+  instance.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+    const userStore = useUserStoreWithOut()
+    const token = userStore.getToken
+    if (token) {
+      config.headers = config.headers ?? {}
+      ;(config.headers as Record<string, string>)['Authorization'] = `Bearer ${token}`
+    }
+    return config
+  })
+
+  // 响应拦截：401 → 自动 refresh → 重放；5xx / 网络错 → 跳 500
+  instance.interceptors.response.use(
+    (res: AxiosResponse) => res,
+    async (error: AxiosError<ApiResponse<unknown>>) => {
+      const original = error.config as InternalAxiosRequestConfig & {
+        _retried?: boolean
+      } & RequestFlags
+      const silent = original?.silent === true
+      const noErrorRedirect = original?.noErrorRedirect === true
+      const status = error.response?.status
+      const respData = error.response?.data as ApiResponse<unknown> | undefined
+      const isAuthEndpoint =
+        original?.url?.includes('/api/auth/login') || original?.url?.includes('/api/auth/refresh')
+
+      // 调用方主动取消（AbortSignal）：不是错误，不 refresh、不 toast、**不跳 500 页**
+      // （取消的请求没有 response ⇒ 会落进下面「网络层错误 → redirectToError(500)」分支）
+      // 注：isCancel 的入参先转 unknown，否则类型守卫会把下面的 error.narrow 成 never
+      if (
+        axios.isCancel(error as unknown) ||
+        (error as AxiosError & { code?: string }).code === 'ERR_CANCELED'
+      ) {
+        return Promise.reject(error)
+      }
+
+      // 业务码 401 / HTTP 401 → refresh 后重放（login/refresh 端点不重试避免死循环）
+      if ((status === 401 || respData?.code === 401) && !original._retried && !isAuthEndpoint) {
+        original._retried = true
+        try {
+          const newToken = await doRefresh()
+          original.headers = original.headers ?? {}
+          ;(original.headers as Record<string, string>)['Authorization'] = `Bearer ${newToken}`
+          // 用新实例重放（拿干净拦截器链）
+          const replay = createInstance()
+          return replay.request(original)
+        } catch (refreshErr) {
+          // refresh 失败 → 跳登录
+          const userStore = useUserStoreWithOut()
+          userStore.logout()
+          ElMessage.error('登录已过期，请重新登录')
+          redirectToLogin()
+          return Promise.reject(refreshErr)
+        }
+      }
+
+      // 业务错误：解包成 ApiError 抛给上层
+      if (respData && !isApsSuccessCode(respData.code)) {
+        // 响应体可能不是 ApiResponse（如后端 5xx 直接吐 text/plain 的 .NET 异常文本），
+        // 那时 code/message/traceId 全都没有 ⇒ 业务码退回 HTTP 状态码，
+        // 否则上层会拼出 "[undefined] Request failed with status code 500" 这种没人看得懂的提示
+        const payload = respData as {
+          code?: number
+          message?: string
+          traceId?: string
+          timestamp?: string
+        }
+        const apiErr = new ApiError(
+          payload.message || error.message,
+          payload.code ?? status ?? 500,
+          payload.traceId,
+          payload.timestamp
+        )
+        if (respData.message && !silent) ElMessage.error(respData.message)
+        return Promise.reject(apiErr)
+      }
+
+      // 后端 5xx → 默认跳 500 页（不弹 toast，避免淹没上下文）
+      // noErrorRedirect（页内自己有错误位）→ 不跳，把大白话错误抛给页面渲染
+      if (status && status >= 500) {
+        if (noErrorRedirect) {
+          const plain = plainErrorMessage(error, status)
+          return Promise.reject(new ApiError(plain.message, plain.code))
+        }
+        redirectToError(500)
+        return Promise.reject(error)
+      }
+
+      // 网络层错误（断网 / 超时 / DNS）→ 同上
+      if (!status) {
+        if (noErrorRedirect) {
+          const plain = plainErrorMessage(error)
+          return Promise.reject(new ApiError(plain.message, plain.code))
+        }
+        redirectToError(500)
+        return Promise.reject(error)
+      }
+
+      // 其他 4xx（已由上面 respData 处理过）→ 不再 fallback
+      if (!silent) ElMessage.error(error.message || '请求失败')
+      return Promise.reject(error)
+    }
+  )
+
+  return instance
+}
+
+/**
+ * 当前 hash 路由路径（含 query），如 '/aps/run?x=1'。
+ *
+ * ⚠️ 本项目路由是 **hash 模式**（`src/router/index.ts` 用 `createWebHashHistory`），
+ *    所以 `location.pathname` 恒为 '/'，真实路由在 `location.hash` 里。
+ *    早前这里按 pathname 拼 URL（`/login?redirect=...`）⇒ 浏览器把它当**服务器真实路径**去请求，
+ *    dev 下被 vite 的 SPA 回退兜住（看不出问题），部署到 IIS 上没有该文件、也没配 SPA 回退
+ *    ⇒ 用户看到 IIS 的「404 - File or directory not found」（登录过期即触发）。
+ */
+function currentRoutePath(): string {
+  const h = window.location.hash ?? ''
+  if (h.startsWith('#') && h.length > 1) return h.slice(1)
+  return window.location.pathname + window.location.search
+}
+
+/** 跳登录页（避免循环依赖，直接用 window.location 防 router 未就绪）
+ *  hash 模式 ⇒ 必须带 '#'，否则会被 Web 服务器当成真实路径去请求（生产 404）。 */
+function redirectToLogin(): void {
+  if (typeof window === 'undefined') return
+  const cur = currentRoutePath()
+  // 当前不在登录页才跳
+  if (cur.startsWith('/login')) return
+  const returnUrl = encodeURIComponent(cur)
+  window.location.href = `${import.meta.env.BASE_URL}#/login?redirect=${returnUrl}`
+}
+
+/** 出错时给用户看的大白话（不把 axios 英文原文 / 状态码摆到页面上）
+ *  - 超时（axios code = ECONNABORTED）⇒「请求超时」；断网/DNS ⇒「网络连接失败」
+ *  - 5xx ⇒「服务暂时不可用」
+ *  - code 0 = 不是 HTTP 状态（网络层）⇒ 页面上不显示 "[0]" 这种没人看得懂的编号 */
+function plainErrorMessage(err: AxiosError, status?: number): { message: string; code: number } {
+  const axiosCode = (err as AxiosError & { code?: string }).code
+  if (status && status >= 500) {
+    return { message: '服务暂时不可用，请稍后重试', code: status }
+  }
+  if (axiosCode === 'ECONNABORTED' || /timeout/i.test(err.message ?? '')) {
+    return { message: '请求超时，请稍后重试', code: 408 }
+  }
+  return { message: '网络连接失败，请检查网络后重试', code: 0 }
+}
+
+/** 跳错误页（避免在 router 未就绪时拿不到 push，用 window.location）
+ *  hash 模式 ⇒ 必须带 '#'（同 redirectToLogin：不带会被服务器当真实路径，生产 404）。 */
+function redirectToError(code: 403 | 404 | 500): void {
+  if (typeof window === 'undefined') return
+  const target = `/${code}`
+  if (currentRoutePath().startsWith(target)) return
+  // 500 用 replace 避免返回栈污染；500 是系统级错误，用户点返回会回到错状态
+  window.location.replace(`${import.meta.env.BASE_URL}#${target}`)
+}
+
+/** 全局单例（用于普通业务请求） */
+const apsAxios = createInstance()
+
+/** 调 /api/auth/refresh 并把新 token 写回 useUserStore
+ *  - 串行化：并发 401 共用同一个 promise
+ *  - refresh 失败：清 token + reject
+ */
+async function doRefresh(): Promise<string> {
+  if (refreshing) return refreshing
+  const userStore = useUserStoreWithOut()
+  const refreshToken = (userStore as unknown as { refreshToken?: string }).refreshToken ?? ''
+  if (!refreshToken) throw new ApiError('无 refreshToken', 401)
+
+  refreshing = (async () => {
+    // 用裸 axios（不注入 Authorization，避免带过期 token 触发再 401）
+    const res = await axios.post<
+      ApiResponse<{
+        accessToken: string
+        refreshToken: string
+        expiresAt: string
+      }>
+    >(
+      `${APS_API_BASE_URL}/api/auth/refresh`,
+      {
+        accessToken: userStore.getToken,
+        refreshToken
+      },
+      { timeout: 10000 }
+    )
+    const payload = res.data
+    if (!isApsSuccessCode(payload.code)) {
+      throw new ApiError(payload.message || 'refresh 失败', payload.code)
+    }
+    const data = payload.data!
+    userStore.setAuthBundle(data.accessToken, data.refreshToken, data.expiresAt)
+    return data.accessToken
+  })()
+
+  try {
+    return await refreshing
+  } finally {
+    refreshing = null
+  }
+}
+
+export const apsHttp = {
+  async get<T>(opts: RequestOptions): Promise<T> {
+    const res = await apsAxios.get<unknown, AxiosResponse<ApiResponse<T>>>(opts.url, {
+      params: opts.params,
+      headers: opts.headers,
+      responseType: opts.responseType,
+      timeout: opts.timeout,
+      signal: opts.signal,
+      ...requestFlags(opts)
+    })
+    return unwrap<T>(res)
+  },
+  async post<T>(opts: RequestOptions): Promise<T> {
+    const res = await apsAxios.post<unknown, AxiosResponse<ApiResponse<T>>>(opts.url, opts.data, {
+      params: opts.params,
+      headers: opts.headers,
+      timeout: opts.timeout,
+      signal: opts.signal,
+      ...requestFlags(opts)
+    })
+    return unwrap<T>(res)
+  },
+  async put<T>(opts: RequestOptions): Promise<T> {
+    const res = await apsAxios.put<unknown, AxiosResponse<ApiResponse<T>>>(opts.url, opts.data, {
+      params: opts.params,
+      headers: opts.headers,
+      timeout: opts.timeout,
+      signal: opts.signal,
+      ...requestFlags(opts)
+    })
+    return unwrap<T>(res)
+  },
+  async delete<T>(opts: RequestOptions): Promise<T> {
+    const res = await apsAxios.delete<unknown, AxiosResponse<ApiResponse<T>>>(opts.url, {
+      params: opts.params,
+      headers: opts.headers,
+      data: opts.data,
+      responseType: opts.responseType,
+      timeout: opts.timeout,
+      signal: opts.signal,
+      ...requestFlags(opts)
+    })
+    return unwrap<T>(res)
+  }
+}
+
+/** 业务路径前缀 */
+export const APS_API_PREFIX = '/api'
+
+/** 是否启用 mock（来自 .env / .env.local） */
+export const APS_USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
+
+/** 暴露给测试 / seed:dev 脚本使用（直接拿 axios 实例绕过 unwrap） */
+export const apsAxiosRaw = apsAxios

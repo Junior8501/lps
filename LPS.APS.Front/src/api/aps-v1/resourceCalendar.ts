@@ -1,0 +1,661 @@
+/**
+ * APS V1 4号位 — 设备资源日历 + 人工能力槽 API（11 端点 + 资源主表）
+ *
+ * 依据：
+ *  - 冻结文档 v1.3《Resource Calendar 资源日历能力补充冻结方案 v1.3》§三/§五/§九
+ *  - 5号位 2026-09-24《ResourceCalendar与ManualCapacity接口对接函》
+ *
+ * 后端（lps/** 只读参照）：
+ *  - ResourceController.cs          Route("api/resource")          （10-12 G1 已闭环）
+ *      GET    /                       aps.resource_calendar.view
+ *  - ResourceCalendarController.cs  Route("api/resource-calendar")
+ *      POST   /slots                    aps.resource_calendar.edit   批量铺窗（**覆盖**该区间）
+ *      POST   /slot                     aps.resource_calendar.edit   单条追加（只插不删，重叠 409）
+ *      GET    /{resourceId}             aps.resource_calendar.view   PageResult（pageIndex/pageSize 必传）
+ *      GET    /resolve-preview          aps.resource_calendar.view   三级合并状态预览（WORK/OFF/MISSING）
+ *      DELETE /slots/{id}               aps.resource_calendar.delete
+ *  - ManualCapacityController.cs    Route("api/manual-capacity")（类级 view 码兜底）
+ *      POST   /slots                    aps.manual_capacity.edit
+ *      GET    /slots?departmentId&operationName&includeInactive   aps.manual_capacity.view
+ *      DELETE /slots/{manualSlotId}     aps.manual_capacity.delete（软删 isActive=0）
+ *      POST   /calendar                 aps.manual_capacity.edit     批量铺窗（**覆盖**）
+ *      POST   /calendar/single          aps.manual_capacity.edit     单条追加（同设备侧）
+ *      GET    /calendar/{manualSlotId}  aps.manual_capacity.view
+ *      DELETE /calendar/{id}            aps.manual_capacity.delete（物理删）
+ *      GET    /resolve-preview           aps.manual_capacity.view   人工槽版三级合并预览（与设备侧同构）
+ *
+ * 已知缺口（10-12 复盘）：
+ *  - G1：无资源主表列表端点 → 10-12 复盘发现 5号位 已落地（lps/LPS.APS.Web/Controllers/ResourceController.cs:34），4号位 已切
+ *  - G2：无生产部门列表端点 → 3号位 已落地（governance/lookups/departments，SetupRuleController.cs:299）
+ *  - G4：DTO 无 hasCalendar → 10-12 已通过 ResourceListItemDto 落地
+ *  - D3：from/to 为"完整包含"语义 → V1 不传
+ *
+ * 2026-10-14 D2 已澄清（5号位 回执《放开一天多条已落地》）：
+ *  - 批量端点实际是**覆盖式**（先 DELETE 该区间旧窗再逐天 INSERT），原「只 INSERT 不删」的判断作废
+ *  - 同时放开「一天多条」：新增单条追加端点（只插不删、重叠 409、相切合法、跨天 400）
+ */
+
+import { apsHttp, APS_USE_MOCK, ApiError } from './http'
+import type {
+  CalendarWindowPageResult,
+  ManualCapacitySlotDto,
+  ManualCapacitySlotPageResult,
+  ManualCapacityResolvePreviewDto,
+  ManualSlotCalendarBulkRequest,
+  ManualSlotCalendarDto,
+  ManualSlotQuery,
+  Resource,
+  ResourceCalendarBulkRequest,
+  ResourceCalendarEntryDto,
+  ResourceCalendarSingleRequest,
+  ResourceCalendarResolvePreviewDto,
+  ManualSlotCalendarSingleRequest
+} from './types/resourceCalendar'
+import { BULK_DAYS_MAX, BULK_DAYS_MIN } from './types/resourceCalendar'
+
+/* ==================== Mock Fixtures（仅离线 UI 演示） ==================== */
+
+/** mock 设备窗口：resourceId=1 已配 2 窗（含 1 条禁用），resourceId=2 未配（演示"未配=不可用"） */
+const MOCK_DEVICE_WINDOWS: Record<number, ResourceCalendarEntryDto[]> = {
+  1: [
+    {
+      id: 900001,
+      resourceId: 1,
+      resourceCode: 'MC01',
+      resourceName: '注塑机-01',
+      startTime: '2026-09-25T08:00:00',
+      endTime: '2026-09-25T17:00:00',
+      availableFlag: true,
+      remark: '白班'
+    },
+    {
+      id: 900002,
+      resourceId: 1,
+      resourceCode: 'MC01',
+      resourceName: '注塑机-01',
+      startTime: '2026-09-25T17:00:00',
+      // 与真实后端一致：窗口不得跨天（StartTime/EndTime 为 HH:mm:ss，跨天须拆两条）
+      endTime: '2026-09-25T22:00:00',
+      availableFlag: false,
+      remark: '夜班停用'
+    }
+  ],
+  // resourceId=2（MC02）故意无边 → 演示"Calendar 未配 = 不可用"
+  2: []
+}
+
+let mockDeviceWindowSeq = 900100
+
+/** mock 人工槽主档（覆盖 2 个生产部门 / 3 个工序名，含 1 条软删） */
+const MOCK_SLOTS: ManualCapacitySlotDto[] = [
+  {
+    manualSlotId: 18376,
+    productionDepartmentId: 1,
+    departmentName: '注塑车间',
+    operationName: '精修',
+    slotCode: '精修01',
+    isActive: true
+  },
+  {
+    manualSlotId: 18377,
+    productionDepartmentId: 1,
+    departmentName: '注塑车间',
+    operationName: '精修',
+    slotCode: '精修02',
+    isActive: true
+  },
+  {
+    manualSlotId: 18378,
+    productionDepartmentId: 3,
+    departmentName: '装配车间',
+    operationName: '装配',
+    slotCode: '装配01',
+    isActive: true
+  },
+  {
+    manualSlotId: 18379,
+    productionDepartmentId: 3,
+    departmentName: '装配车间',
+    operationName: '装配',
+    slotCode: '装配02',
+    isActive: false
+  }
+]
+
+let mockSlotSeq = 18380
+
+/** mock 人工槽窗口：18376 已配；18377 未配（演示"未配=不可用"） */
+const MOCK_SLOT_WINDOWS: Record<number, ManualSlotCalendarDto[]> = {
+  18376: [
+    {
+      id: 910001,
+      manualSlotId: 18376,
+      startTime: '2026-09-25T08:00:00',
+      endTime: '2026-09-25T12:00:00',
+      availableFlag: true,
+      remark: '上午班'
+    },
+    {
+      id: 910002,
+      manualSlotId: 18376,
+      startTime: '2026-09-25T13:00:00',
+      endTime: '2026-09-25T17:00:00',
+      availableFlag: true,
+      remark: '下午班'
+    }
+  ],
+  18377: [],
+  18378: [
+    {
+      id: 910003,
+      manualSlotId: 18378,
+      startTime: '2026-09-25T08:00:00',
+      endTime: '2026-09-25T17:00:00',
+      availableFlag: true,
+      remark: '白班'
+    }
+  ],
+  18379: []
+}
+
+let mockSlotWindowSeq = 910100
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** mock 侧参数校验（对齐后端 ResourceCalendarService.cs:38-43 / ManualCapacityService.cs:111-116） */
+function assertBulkArgs(days: number, startTime: string, endTime: string): void {
+  if (!Number.isFinite(days) || days < BULK_DAYS_MIN || days > BULK_DAYS_MAX) {
+    throw new ApiError(`天数必须在 ${BULK_DAYS_MIN}~${BULK_DAYS_MAX} 之间（当前 ${days}）`, 400)
+  }
+  if (startTime >= endTime) {
+    throw new ApiError(`结束时间必须晚于开始时间（${startTime} → ${endTime}）`, 400)
+  }
+}
+
+/* ==================== 资源主表（10-12 收：G1 已闭环） ==================== */
+
+/** 资源（设备）主表列表项（GET /api/resource 5号位 已落地）
+ *  - 数据源：dbo.Resource 镜像表（@see lps/LPS.APS.Core/Entities/Aps/Resource.cs）
+ *  - 端点：lps/LPS.APS.Web/Controllers/ResourceController.cs:34，权限码 ResourceCalendarView
+ *  - dev 10-12 实测：单端点返 7773 records，含 hasCalendar 日历状态
+ *  - 4号位 之前用 `listResourceCandidates` 过渡数据源（从 gantt.resources 派生）+ 缓存
+ *    现已切换到正式端点，过渡实现 + RC21 closure 缓存已撤
+ */
+const MOCK_RESOURCES: Resource[] = [
+  {
+    resourceId: 1,
+    resourceCode: 'MC01',
+    resourceName: '注塑机-01',
+    resourceType: 'MACHINE',
+    productionDepartmentId: 1,
+    productionDepartmentName: '注塑车间',
+    isActive: true,
+    hasCalendar: true
+  },
+  {
+    resourceId: 2,
+    resourceCode: 'MC02',
+    resourceName: '注塑机-02',
+    resourceType: 'MACHINE',
+    productionDepartmentId: 1,
+    productionDepartmentName: '注塑车间',
+    isActive: true,
+    hasCalendar: false // 演示「未配日历 = 不可排」
+  },
+  {
+    resourceId: 3,
+    resourceCode: 'ASM01',
+    resourceName: '装配线-01',
+    resourceType: 'LINE',
+    productionDepartmentId: 3,
+    productionDepartmentName: '装配车间',
+    isActive: true,
+    hasCalendar: true
+  }
+]
+
+async function listResources(
+  opts: { departmentId?: number; includeInactive?: boolean } = {}
+): Promise<Resource[]> {
+  if (APS_USE_MOCK) {
+    await delay(200)
+    return MOCK_RESOURCES.filter((r) => {
+      if (!opts.includeInactive && r.isActive === false) return false
+      if (opts.departmentId != null && r.productionDepartmentId !== opts.departmentId) return false
+      return true
+    })
+  }
+  return apsHttp.get<Resource[]>({
+    url: '/api/resource',
+    params: {
+      departmentId: opts.departmentId,
+      includeInactive: opts.includeInactive ?? false
+    }
+  })
+}
+
+/** 生产部门候选（从资源主表派生：去重 productionDepartmentId + 按 ID 排序）
+ *  - 10-12 改：原 G1 过渡实现（从 gantt 资源池去重）已撤；现直接 listResources → dedup
+ *  - 与正式端点 departmentLookupApi.listDepartments 的差异：本函数仅展示「被资源主表引用」的生产部门
+ *  - 后续若需全量生产部门主数据，调 departmentLookupApi.listDepartments()
+ */
+export interface DepartmentCandidate {
+  productionDepartmentId: number
+  productionDepartmentName?: string
+}
+
+async function listDepartmentCandidates(): Promise<DepartmentCandidate[]> {
+  const resources = await listResources()
+  const map = new Map<number, DepartmentCandidate>()
+  resources.forEach((r) => {
+    if (r.productionDepartmentId == null) return
+    if (!map.has(r.productionDepartmentId)) {
+      map.set(r.productionDepartmentId, {
+        productionDepartmentId: r.productionDepartmentId,
+        productionDepartmentName: r.productionDepartmentName
+      })
+    }
+  })
+  return [...map.values()].sort((a, b) => a.productionDepartmentId - b.productionDepartmentId)
+}
+
+/* ==================== API ==================== */
+
+export const resourceCalendarApi = {
+  /* ---------- 模块 A：设备资源日历 ---------- */
+
+  /**
+   * 批量铺窗（POST /api/resource-calendar/slots）→ 返回生成窗口数
+   *  **覆盖式**：后端先删该区间旧窗再逐天 INSERT（5号位 2026-10-14 回执 + 本机代码已确认）
+   *  两个入口分工：批量 = 整段重铺；单条（appendWindow）= 按条增补
+   */
+  async bulkCreateWindows(req: ResourceCalendarBulkRequest): Promise<number> {
+    if (APS_USE_MOCK) {
+      await delay(300)
+      if (req.resourceId <= 0) throw new ApiError('资源 Id 必须为正整数', 400)
+      assertBulkArgs(req.days, req.startTime, req.endTime)
+      const bucket = MOCK_DEVICE_WINDOWS[req.resourceId] ?? []
+      for (let i = 0; i < req.days; i += 1) {
+        const day = addDays(req.startDate, i)
+        bucket.push({
+          id: (mockDeviceWindowSeq += 1),
+          resourceId: req.resourceId,
+          startTime: `${day}T${req.startTime}`,
+          endTime: `${day}T${req.endTime}`,
+          availableFlag: req.availableFlag,
+          remark: req.remark
+        })
+      }
+      MOCK_DEVICE_WINDOWS[req.resourceId] = bucket
+      return req.days
+    }
+    return apsHttp.post<number>({ url: '/api/resource-calendar/slots', data: req })
+  },
+
+  /**
+   * 单条窗口追加（POST /api/resource-calendar/slot）→ 返回新行 Id
+   *  - 2026-10-14 5号位「放开一天多条」方向2 落地的端点：**只插不删**
+   *  - 同日重叠 → 409（后端 message 带冲突行 Id/日期/时段）；相切合法；跨天 400
+   *  - 校验顺序：参数 400 → 目标存在 404 → 业务范围 403 → 重叠 409
+   */
+  async appendWindow(req: ResourceCalendarSingleRequest): Promise<number> {
+    if (APS_USE_MOCK) {
+      await delay(200)
+      if (req.resourceId <= 0) throw new ApiError('资源 Id 必须为正整数', 400)
+      const bucket = MOCK_DEVICE_WINDOWS[req.resourceId] ?? []
+      const clash = bucket.some((w) => req.startTime < w.endTime && w.startTime < req.endTime)
+      if (clash) throw new ApiError('与同日已有窗口时间重叠', 409)
+      const id = (mockDeviceWindowSeq += 1)
+      bucket.push({
+        id,
+        resourceId: req.resourceId,
+        startTime: req.startTime,
+        endTime: req.endTime,
+        availableFlag: req.availableFlag,
+        remark: req.remark
+      })
+      MOCK_DEVICE_WINDOWS[req.resourceId] = bucket
+      return id
+    }
+    return apsHttp.post<number>({ url: '/api/resource-calendar/slot', data: req })
+  },
+
+  /**
+   * 查询某设备的窗口页（GET /api/resource-calendar/{resourceId}）
+   *  - 2026-10-17：后端 10-14 已原地改 `PageResult`（`{items,total,page,pageSize}`）；
+   *    此前前端按裸数组消费 ⇒ 列表被静默截断成 20 行、分页总数失真，现按服务端分页对接
+   *  - `pageIndex`/`pageSize` **必传**：不传即只返回第 1 页
+   *  - `from`/`to`（可选）：后端语义 = **窗口完整落在区间内**
+   *    （`rc.StartTime >= @From AND rc.EndTime <= @To`，见 ResourceCalendarService.cs:202-206）
+   *    ⇒ `to` 必须带当天 23:59:59，否则当天窗口（EndTime 17:00）会被整段排除
+   */
+  async getWindows(
+    resourceId: number,
+    query: { pageIndex: number; pageSize: number; from?: string; to?: string }
+  ): Promise<CalendarWindowPageResult<ResourceCalendarEntryDto>> {
+    if (APS_USE_MOCK) {
+      await delay(200)
+      const all = (MOCK_DEVICE_WINDOWS[resourceId] ?? []).filter((w) =>
+        inWindowRange(w.startTime, w.endTime, query.from, query.to)
+      )
+      const start = (query.pageIndex - 1) * query.pageSize
+      return {
+        items: all.slice(start, start + query.pageSize),
+        total: all.length,
+        page: query.pageIndex,
+        pageSize: query.pageSize
+      }
+    }
+    return apsHttp.get<CalendarWindowPageResult<ResourceCalendarEntryDto>>({
+      url: `/api/resource-calendar/${resourceId}`,
+      params: {
+        pageIndex: query.pageIndex,
+        pageSize: query.pageSize,
+        from: query.from,
+        to: query.to
+      }
+    })
+  },
+
+  /** 物理删除某设备窗口（DELETE /api/resource-calendar/slots/{id}） */
+  async deleteWindow(id: number): Promise<boolean> {
+    if (APS_USE_MOCK) {
+      await delay(200)
+      Object.keys(MOCK_DEVICE_WINDOWS).forEach((key) => {
+        const rid = Number(key)
+        MOCK_DEVICE_WINDOWS[rid] = (MOCK_DEVICE_WINDOWS[rid] ?? []).filter((w) => w.id !== id)
+      })
+      return true
+    }
+    return apsHttp.delete<boolean>({ url: `/api/resource-calendar/slots/${id}` })
+  },
+
+  /* ---------- 模块 B：人工能力槽 ---------- */
+
+  /** 新增人工槽主档（POST /api/manual-capacity/slots）；唯一键重复 → 后端 400 */
+  async createSlot(slot: ManualCapacitySlotDto): Promise<ManualCapacitySlotDto> {
+    if (APS_USE_MOCK) {
+      await delay(300)
+      if (slot.productionDepartmentId <= 0) throw new ApiError('生产部门 Id 必须为正整数', 400)
+      if (!slot.operationName?.trim()) throw new ApiError('小工序（工序名）必填', 400)
+      if (!slot.slotCode?.trim()) throw new ApiError('能力槽编码必填', 400)
+      const dup = MOCK_SLOTS.find(
+        (s) =>
+          s.isActive &&
+          s.productionDepartmentId === slot.productionDepartmentId &&
+          s.operationName === slot.operationName &&
+          s.slotCode === slot.slotCode
+      )
+      if (dup) {
+        throw new ApiError(
+          `人工槽已存在：(部门 ${slot.productionDepartmentId}, 工序 ${slot.operationName}, 槽 ${slot.slotCode})`,
+          400
+        )
+      }
+      const created: ManualCapacitySlotDto = {
+        manualSlotId: (mockSlotSeq += 1),
+        productionDepartmentId: slot.productionDepartmentId,
+        // 后端新增回包不含 departmentName（ManualCapacityService.cs:71-78），前端此处保持同语义
+        operationName: slot.operationName,
+        slotCode: slot.slotCode,
+        isActive: true
+      }
+      MOCK_SLOTS.push(created)
+      MOCK_SLOT_WINDOWS[created.manualSlotId] = []
+      return created
+    }
+    return apsHttp.post<ManualCapacitySlotDto>({ url: '/api/manual-capacity/slots', data: slot })
+  },
+
+  /** 查询人工槽主档（GET /api/manual-capacity/slots）；默认不含软删
+   *  5号位 2026-10-12 落地分页：返 ManualCapacitySlotPageResult<ManualCapacitySlotDto>（{items,total,page,pageSize}）
+   *  - 此前返裸数组（dev 15360 records 整页塞 ElTable 卡顿），现在走 PageResult
+   *  - pageSize 默认 20、上限 200（越界回落 20，5号位 实测已含）
+   */
+  async getSlots(
+    query: ManualSlotQuery = {}
+  ): Promise<ManualCapacitySlotPageResult<ManualCapacitySlotDto>> {
+    const page = query.pageIndex ?? 1
+    const size = query.pageSize ?? 20
+    if (APS_USE_MOCK) {
+      await delay(200)
+      const all = MOCK_SLOTS.filter((s) => {
+        if (!query.includeInactive && !s.isActive) return false
+        if (query.departmentId != null && s.productionDepartmentId !== query.departmentId)
+          return false
+        if (query.operationName && s.operationName !== query.operationName) return false
+        return true
+      })
+      return {
+        items: all.slice((page - 1) * size, page * size),
+        total: all.length,
+        page,
+        pageSize: size
+      }
+    }
+    return apsHttp.get<ManualCapacitySlotPageResult<ManualCapacitySlotDto>>({
+      url: '/api/manual-capacity/slots',
+      params: {
+        departmentId: query.departmentId,
+        operationName: query.operationName,
+        includeInactive: query.includeInactive ?? false,
+        pageIndex: page,
+        pageSize: size
+      }
+    })
+  },
+
+  /** 软删人工槽主档（DELETE /api/manual-capacity/slots/{manualSlotId} → isActive=0，行保留） */
+  async softDeleteSlot(manualSlotId: number): Promise<boolean> {
+    if (APS_USE_MOCK) {
+      await delay(200)
+      const hit = MOCK_SLOTS.find((s) => s.manualSlotId === manualSlotId)
+      if (!hit || !hit.isActive) return false
+      hit.isActive = false
+      return true
+    }
+    return apsHttp.delete<boolean>({ url: `/api/manual-capacity/slots/${manualSlotId}` })
+  },
+
+  /** 批量铺人工槽窗口（POST /api/manual-capacity/calendar）→ 返回生成窗口数 */
+  async bulkCreateSlotWindows(req: ManualSlotCalendarBulkRequest): Promise<number> {
+    if (APS_USE_MOCK) {
+      await delay(300)
+      if (req.manualSlotId <= 0) throw new ApiError('人工槽 Id 必须为正整数', 400)
+      const slot = MOCK_SLOTS.find((s) => s.manualSlotId === req.manualSlotId)
+      if (!slot || !slot.isActive) {
+        throw new ApiError(`人工槽不存在或未启用：${req.manualSlotId}`, 400)
+      }
+      assertBulkArgs(req.days, req.startTime, req.endTime)
+      const bucket = MOCK_SLOT_WINDOWS[req.manualSlotId] ?? []
+      for (let i = 0; i < req.days; i += 1) {
+        const day = addDays(req.startDate, i)
+        bucket.push({
+          id: (mockSlotWindowSeq += 1),
+          manualSlotId: req.manualSlotId,
+          startTime: `${day}T${req.startTime}`,
+          endTime: `${day}T${req.endTime}`,
+          availableFlag: req.availableFlag,
+          remark: req.remark
+        })
+      }
+      MOCK_SLOT_WINDOWS[req.manualSlotId] = bucket
+      return req.days
+    }
+    return apsHttp.post<number>({ url: '/api/manual-capacity/calendar', data: req })
+  },
+
+  /** 单条追加人工槽窗口（POST /api/manual-capacity/calendar/single）→ 返回新行 Id
+   *  语义与设备侧 `appendWindow` 完全一致（只插不删 / 重叠 409 / 相切合法 / 跨天 400） */
+  async appendSlotWindow(req: ManualSlotCalendarSingleRequest): Promise<number> {
+    if (APS_USE_MOCK) {
+      await delay(200)
+      if (req.manualSlotId <= 0) throw new ApiError('人工槽 Id 必须为正整数', 400)
+      const bucket = MOCK_SLOT_WINDOWS[req.manualSlotId] ?? []
+      const clash = bucket.some((w) => req.startTime < w.endTime && w.startTime < req.endTime)
+      if (clash) throw new ApiError('与同日已有窗口时间重叠', 409)
+      const id = (mockSlotWindowSeq += 1)
+      bucket.push({
+        id,
+        manualSlotId: req.manualSlotId,
+        startTime: req.startTime,
+        endTime: req.endTime,
+        availableFlag: req.availableFlag,
+        remark: req.remark
+      })
+      MOCK_SLOT_WINDOWS[req.manualSlotId] = bucket
+      return id
+    }
+    return apsHttp.post<number>({ url: '/api/manual-capacity/calendar/single', data: req })
+  },
+
+  /**
+   * 三级合并解析预览（GET /api/resource-calendar/resolve-preview）
+   *  - 5号位 2026-10-14 落地；**只读、不写库、不改任何日历数据**
+   *  - 三级（工厂 → 部门 → 设备）逐时间片继承与显式覆盖后的**最终合法窗口**，
+   *    每片带 `source` = 本片由哪一级 WORK 决定；`OFF` 不可被上级 WORK 复活
+   *  - 每片带 `isAuthorized` = 是否来自授权加班例外（13 v1.8:31「来源授权」维度）
+   *  - 本端点只收设备 `resourceIds`；人工槽版见 `getManualResolvePreview`
+   *  - `endDate` 按 Resolver 语义**含末日**；`resourceIds` 逗号分隔、单次 ≤200
+   */
+  async getResolvePreview(
+    resourceIds: number[],
+    startDate: string,
+    endDate: string
+  ): Promise<ResourceCalendarResolvePreviewDto[]> {
+    if (APS_USE_MOCK) {
+      await delay(200)
+      return resourceIds.map((id) => {
+        const rows = (MOCK_DEVICE_WINDOWS[id] ?? []).filter(
+          (w) =>
+            w.startTime.slice(0, 10) >= startDate &&
+            w.startTime.slice(0, 10) <= endDate &&
+            w.availableFlag
+        )
+        return {
+          resourceId: id,
+          hasAnyWindow: rows.length > 0,
+          status: rows.length > 0 ? ('WORK' as const) : ('MISSING' as const),
+          windows: rows.map((w) => ({
+            start: w.startTime,
+            end: w.endTime,
+            source: 'Resource' as const
+          }))
+        }
+      })
+    }
+    return apsHttp.get<ResourceCalendarResolvePreviewDto[]>({
+      url: '/api/resource-calendar/resolve-preview',
+      params: { resourceIds: resourceIds.join(','), startDate, endDate }
+    })
+  },
+
+  /**
+   * 人工槽版三级合并解析预览（GET /api/manual-capacity/resolve-preview）
+   *  - 5号位 2026-10-23 落码、2026-10-26 已上 dev；与设备侧**同一 Resolver/上级装载器/ApplyAuthorization**
+   *    （= 运行期 SchedulingOrchestrator 同口径）⇒ 预览即运行期口径
+   *  - 归属链 槽 → 部门 → 工厂 上溯（人工槽无直接工厂列）
+   *  - 业务范围 fail-closed（越界槽剔除，不泄露存在性）
+   *  - `manualSlotIds` 逗号分隔、单次 ≤200；`endDate` 含末日
+   */
+  async getManualResolvePreview(
+    manualSlotIds: number[],
+    startDate: string,
+    endDate: string
+  ): Promise<ManualCapacityResolvePreviewDto[]> {
+    if (APS_USE_MOCK) {
+      await delay(200)
+      return manualSlotIds.map((id) => {
+        const rows = (MOCK_SLOT_WINDOWS[id] ?? []).filter(
+          (w) =>
+            w.startTime.slice(0, 10) >= startDate &&
+            w.startTime.slice(0, 10) <= endDate &&
+            w.availableFlag
+        )
+        return {
+          manualSlotId: id,
+          hasAnyWindow: rows.length > 0,
+          status: rows.length > 0 ? ('WORK' as const) : ('MISSING' as const),
+          windows: rows.map((w) => ({
+            start: w.startTime,
+            end: w.endTime,
+            source: 'Resource' as const
+          }))
+        }
+      })
+    }
+    return apsHttp.get<ManualCapacityResolvePreviewDto[]>({
+      url: '/api/manual-capacity/resolve-preview',
+      params: { manualSlotIds: manualSlotIds.join(','), startDate, endDate }
+    })
+  },
+
+  /** 查询某人工槽的窗口页（GET /api/manual-capacity/calendar/{manualSlotId}）
+   *  2026-10-17：同设备端点，后端已改 PageResult（`from`/`to` 本次顺带补齐）；`pageIndex`/`pageSize` 必传
+   *  `from`/`to` 语义与设备侧一致：窗口完整落在区间内（`to` 须带当天 23:59:59） */
+  async getSlotWindows(
+    manualSlotId: number,
+    query: { pageIndex: number; pageSize: number; from?: string; to?: string }
+  ): Promise<CalendarWindowPageResult<ManualSlotCalendarDto>> {
+    if (APS_USE_MOCK) {
+      await delay(200)
+      const all = (MOCK_SLOT_WINDOWS[manualSlotId] ?? []).filter((w) =>
+        inWindowRange(w.startTime, w.endTime, query.from, query.to)
+      )
+      const start = (query.pageIndex - 1) * query.pageSize
+      return {
+        items: all.slice(start, start + query.pageSize),
+        total: all.length,
+        page: query.pageIndex,
+        pageSize: query.pageSize
+      }
+    }
+    return apsHttp.get<CalendarWindowPageResult<ManualSlotCalendarDto>>({
+      url: `/api/manual-capacity/calendar/${manualSlotId}`,
+      params: {
+        pageIndex: query.pageIndex,
+        pageSize: query.pageSize,
+        from: query.from,
+        to: query.to
+      }
+    })
+  },
+
+  /** 物理删除某人工槽窗口（DELETE /api/manual-capacity/calendar/{id}） */
+  async deleteSlotWindow(id: number): Promise<boolean> {
+    if (APS_USE_MOCK) {
+      await delay(200)
+      Object.keys(MOCK_SLOT_WINDOWS).forEach((key) => {
+        const sid = Number(key)
+        MOCK_SLOT_WINDOWS[sid] = (MOCK_SLOT_WINDOWS[sid] ?? []).filter((w) => w.id !== id)
+      })
+      return true
+    }
+    return apsHttp.delete<boolean>({ url: `/api/manual-capacity/calendar/${id}` })
+  },
+
+  /* ---------- 资源主表（G1 已闭环，正式端点） ---------- */
+
+  /** 资源（设备）主表列表（GET /api/resource，权限码 ResourceCalendarView） */
+  listResources,
+
+  /** 生产部门候选 —— 从资源主表派生（去重） */
+  listDepartmentCandidates
+}
+
+/* ==================== helpers ==================== */
+
+/** 窗口区间过滤（与后端「窗口完整落在区间内」同语义：StartTime >= from AND EndTime <= to）
+ *  入参为 ISO 串（`2026-11-01T00:00:00` / `2026-11-30T23:59:59`），同格式字典序比较即可 */
+function inWindowRange(startTime: string, endTime: string, from?: string, to?: string): boolean {
+  if (from && startTime < from) return false
+  if (to && endTime > to) return false
+  return true
+}
+
+/** mock 专用：日期串 +i 天（保留 YYYY-MM-DD） */
+function addDays(startDate: string, i: number): string {
+  const d = new Date(`${startDate.slice(0, 10)}T00:00:00`)
+  d.setDate(d.getDate() + i)
+  return d.toISOString().slice(0, 10)
+}

@@ -38,6 +38,16 @@ public class OrderLoadingService : IOrderLoadingService
             var parameters = new DynamicParameters();
             parameters.Add("@PlanVersionId", planVersionId, DbType.Int32);
 
+            // O63（2026-11-10）：先取 PV 状态，用于把「算完之后补装」显式留痕。
+            //   背景：`LoadOrdersToActivePlanVersionsAsync` **有意**把活跃订单补装进 ACTIVE PlanVersion
+            //   （那时该 PV 早已算完、Status<>BUILDING），因为 ACTIVE PV 兼作白天候选的订单池。
+            //   这是设计，不是缺陷；但补装进来的订单**不属于该 PV 的排程结果**（它们没有对应 Task）。
+            //   不显式留痕的话，任何人拿 `[Order]` 与本 PV 的 Task 对账，都会把这些单误读成「未排程」。
+            var pvStatus = await _connectionManager.QueryFirstOrDefaultAsync<string>(
+                @"SELECT Status FROM PlanVersion WHERE Id = @Id",
+                new { Id = planVersionId },
+                db: DatabaseId.APS);
+
             var result = await _connectionManager.QueryFirstOrDefaultAsync<OrderLoadingResultDto>(
                 "sp_SyncOrdersToPartitionTable",
                 parameters,
@@ -51,6 +61,20 @@ public class OrderLoadingService : IOrderLoadingService
                 "订单装载完成：PlanVersionId={PlanVersionId}, 装载={InsertCount}条, 耗时={Elapsed}ms",
                 planVersionId, insertCount, stopwatch.ElapsedMilliseconds);
 
+            // O63：算完之后才补进来的订单必须可分辨。判据＝`[Order].UpdatedAt > PlanVersion.ComputedAt`
+            //   （`sp_SyncOrdersToPartitionTable` 的 DelayStatus 刷新明写「不触碰 UpdatedAt」，
+            //   故该列即「入表时刻」，不会被后续维护改写）。
+            //   任何「本 PV 需求 vs 任务」的对账，都应当用「算前订单」口径，否则会把补装单算成漏排。
+            if (insertCount > 0 && !string.Equals(pvStatus, "BUILDING", StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogWarning(
+                    "O63 向**已算完**的 PlanVersion 补装了 {InsertCount} 条订单：" +
+                    "PlanVersionId={PlanVersionId}, Status={Status}。这批订单**不在该 PV 的排程结果内**（无对应 Task）。" +
+                    "这是白天候选订单池的预期行为（见 LoadOrdersToActivePlanVersionsAsync），不是漏排；" +
+                    "做「需求↔任务」对账时须用算前口径（[Order].UpdatedAt <= PlanVersion.ComputedAt）。",
+                    insertCount, planVersionId, pvStatus);
+            }
+
             return insertCount;
         }
         catch (Exception ex)
@@ -58,6 +82,43 @@ public class OrderLoadingService : IOrderLoadingService
             _logger.LogError(ex, "订单装载失败，PlanVersionId={PlanVersionId}", planVersionId);
             throw;
         }
+    }
+
+    /// <inheritdoc />
+    public async Task<int> LoadOrdersToActivePlanVersionsAsync(CancellationToken cancellationToken = default)
+    {
+        // 白天候选的订单池 = 当前 ACTIVE PlanVersion（用户从这里选单做插单试排）。
+        // 口径回退（2026-10-15，B）：正式采用记在 **Status='ACTIVE'** ——
+        // 冻结 DDL 08:8723 逐字「正式采用直接通过 PlanVersion.Status = ACTIVE 表示」＋ 08:4057 唯一索引谓词同列。
+        var activeIds = (await _connectionManager.QueryAsync<int>(
+            "SELECT Id FROM PlanVersion WHERE Status = 'ACTIVE'",
+            db: DatabaseId.APS)).ToList();
+
+        if (activeIds.Count == 0)
+        {
+            _logger.LogWarning("白天订单装载：无 ACTIVE PlanVersion（Status='ACTIVE'），跳过（候选插单依赖 ACTIVE 作为订单池；请先完成一次夜间 FULL 并激活）");
+            return 0;
+        }
+
+        var totalInserted = 0;
+        foreach (var pvId in activeIds)
+        {
+            try
+            {
+                totalInserted += await LoadOrdersToPartitionTableAsync(pvId, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                // 单 PV 失败（如 DomainKey 为空 / DomainDefinition 失效）不阻断其它 PV
+                _logger.LogError(ex, "白天订单装载失败：PlanVersionId={PlanVersionId}（跳过，继续其它 PV）", pvId);
+            }
+        }
+
+        _logger.LogInformation(
+            "白天订单装载完成：ACTIVE PlanVersion={PvCount} 个，本次新增订单 {Inserted} 条",
+            activeIds.Count, totalInserted);
+
+        return totalInserted;
     }
 
     /// <inheritdoc />
@@ -70,7 +131,7 @@ public class OrderLoadingService : IOrderLoadingService
             @"SELECT oc.OrderNo, oc.MaterialCode, oc.FactoryCode, m.ProductFamilyId
               FROM Order_Canonical oc
               LEFT JOIN Material m ON oc.MaterialCode = m.MaterialCode
-              WHERE oc.Status IN ('Open', 'Released')
+              WHERE oc.Status = N'OPEN'
                 AND oc.DueDate BETWEEN GETDATE() AND DATEADD(DAY, 90, GETDATE())
                 AND NOT EXISTS (
                     SELECT 1 FROM [Order] o

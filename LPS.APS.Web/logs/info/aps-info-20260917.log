@@ -1,0 +1,8 @@
+[2026-09-17 19:18:29.174] [] ========================================
+[2026-09-17 19:18:29.218] [] LPS.APS 应用程序启动中...
+[2026-09-17 19:18:29.219] [] ========================================
+[2026-09-17 19:18:31.113] [] LPS.APS 应用程序启动完成
+[2026-09-17 19:18:31.379] [Microsoft.Hosting.Lifetime] Now listening on: http://localhost:5163
+[2026-09-17 19:18:31.502] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-09-17 19:18:31.508] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-09-17 19:18:31.511] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web

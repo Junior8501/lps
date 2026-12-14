@@ -1,0 +1,73 @@
+[2026-10-30 08:49:37.450] [] ========================================
+[2026-10-30 08:49:37.483] [] LPS.APS 应用程序启动中...
+[2026-10-30 08:49:37.483] [] ========================================
+[2026-10-30 08:49:38.342] [] LPS.APS 应用程序启动完成
+[2026-10-30 08:49:38.430] [Microsoft.Hosting.Lifetime] Now listening on: http://localhost:5163
+[2026-10-30 08:49:38.440] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-10-30 08:49:38.440] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-10-30 08:49:38.441] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-30 08:49:48.512] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-30 08:49:48.679] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-30 08:49:49.222] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-10-30 08:49:50.045] [LPS.APS.Web.Filters.GlobalExceptionFilter] 未处理异常: GET /api/schedule/gantt/999328/buckets
+System.InvalidOperationException: buckets 端点要求 from 与 to 均必填（naive 比较，不传时区换算）
+   at LPS.APS.Application.Services.Query.ScheduleQueryService.GetGanttBucketsAsync(Int32 userId, Int32 planVersionId, Nullable`1 from, Nullable`1 to, String bucket, IReadOnlyList`1 resourceIds, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\Query\ScheduleQueryService.cs:line 339
+   at LPS.APS.Web.Controllers.ScheduleController.GetGanttBuckets(Int32 planVersionId, Nullable`1 from, Nullable`1 to, String bucket, Int32[] resourceIds, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Controllers\ScheduleController.cs:line 122
+   at lambda_method279(Closure, Object)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ActionMethodExecutor.AwaitableObjectResultExecutor.Execute(ActionContext actionContext, IActionResultTypeMapper mapper, ObjectMethodExecutor executor, Object controller, Object[] arguments)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.<InvokeActionMethodAsync>g__Awaited|12_0(ControllerActionInvoker invoker, ValueTask`1 actionResultValueTask)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.<InvokeNextActionFilterAsync>g__Awaited|10_0(ControllerActionInvoker invoker, Task lastTask, State next, Scope scope, Object state, Boolean isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.Rethrow(ActionExecutedContextSealed context)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.Next(State& next, Scope& scope, Object& state, Boolean& isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.InvokeInnerFilterAsync()
+--- End of stack trace from previous location ---
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.<InvokeNextExceptionFilterAsync>g__Awaited|26_0(ResourceInvoker invoker, Task lastTask, State next, Scope scope, Object state, Boolean isCompleted)
+[2026-10-30 08:49:50.117] [LPS.APS.Web.Filters.GlobalExceptionFilter] 未处理异常: GET /api/schedule/gantt/999328/buckets
+System.InvalidOperationException: bucket 仅支持 day|week|month，收到：houri
+   at LPS.APS.Application.Services.Query.ScheduleQueryService.GetGanttBucketsAsync(Int32 userId, Int32 planVersionId, Nullable`1 from, Nullable`1 to, String bucket, IReadOnlyList`1 resourceIds, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\Query\ScheduleQueryService.cs:line 342
+   at LPS.APS.Web.Controllers.ScheduleController.GetGanttBuckets(Int32 planVersionId, Nullable`1 from, Nullable`1 to, String bucket, Int32[] resourceIds, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Controllers\ScheduleController.cs:line 122
+   at lambda_method279(Closure, Object)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ActionMethodExecutor.AwaitableObjectResultExecutor.Execute(ActionContext actionContext, IActionResultTypeMapper mapper, ObjectMethodExecutor executor, Object controller, Object[] arguments)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.<InvokeActionMethodAsync>g__Awaited|12_0(ControllerActionInvoker invoker, ValueTask`1 actionResultValueTask)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.<InvokeNextActionFilterAsync>g__Awaited|10_0(ControllerActionInvoker invoker, Task lastTask, State next, Scope scope, Object state, Boolean isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.Rethrow(ActionExecutedContextSealed context)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.Next(State& next, Scope& scope, Object& state, Boolean& isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.InvokeInnerFilterAsync()
+--- End of stack trace from previous location ---
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.<InvokeNextExceptionFilterAsync>g__Awaited|26_0(ResourceInvoker invoker, Task lastTask, State next, Scope scope, Object state, Boolean isCompleted)
+[2026-10-30 08:52:04.854] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-30 08:52:04.885] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-10-30 08:53:29.656] [] ========================================
+[2026-10-30 08:53:29.688] [] LPS.APS 应用程序启动中...
+[2026-10-30 08:53:29.688] [] ========================================
+[2026-10-30 08:53:30.487] [] LPS.APS 应用程序启动完成
+[2026-10-30 08:53:30.568] [Microsoft.Hosting.Lifetime] Now listening on: http://localhost:5163
+[2026-10-30 08:53:30.578] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-10-30 08:53:30.579] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-10-30 08:53:30.579] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-30 08:53:47.110] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-30 08:53:47.250] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-30 08:53:47.707] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-10-30 08:53:49.330] [LPS.APS.Web.Filters.GlobalExceptionFilter] 未处理异常: GET /api/schedule/gantt/999328/buckets
+System.InvalidOperationException: 桶行数 508 仍超上限 500（月桶口径），请用 resourceIds 收窄资源范围后重试
+   at LPS.APS.Application.Services.Query.ScheduleQueryService.GetGanttBucketsAsync(Int32 userId, Int32 planVersionId, Nullable`1 from, Nullable`1 to, String bucket, IReadOnlyList`1 resourceIds, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\Query\ScheduleQueryService.cs:line 420
+   at LPS.APS.Web.Controllers.ScheduleController.GetGanttBuckets(Int32 planVersionId, Nullable`1 from, Nullable`1 to, String bucket, Int32[] resourceIds, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Controllers\ScheduleController.cs:line 122
+   at lambda_method279(Closure, Object)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ActionMethodExecutor.AwaitableObjectResultExecutor.Execute(ActionContext actionContext, IActionResultTypeMapper mapper, ObjectMethodExecutor executor, Object controller, Object[] arguments)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.<InvokeActionMethodAsync>g__Awaited|12_0(ControllerActionInvoker invoker, ValueTask`1 actionResultValueTask)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.<InvokeNextActionFilterAsync>g__Awaited|10_0(ControllerActionInvoker invoker, Task lastTask, State next, Scope scope, Object state, Boolean isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.Rethrow(ActionExecutedContextSealed context)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.Next(State& next, Scope& scope, Object& state, Boolean& isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.<InvokeInnerFilterAsync>g__Awaited|13_0(ControllerActionInvoker invoker, Task lastTask, State next, Scope scope, Object state, Boolean isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.<InvokeNextExceptionFilterAsync>g__Awaited|26_0(ResourceInvoker invoker, Task lastTask, State next, Scope scope, Object state, Boolean isCompleted)
+[2026-10-30 08:54:25.357] [] ========================================
+[2026-10-30 08:54:25.388] [] LPS.APS 应用程序启动中...
+[2026-10-30 08:54:25.389] [] ========================================
+[2026-10-30 08:54:26.152] [] LPS.APS 应用程序启动完成
+[2026-10-30 08:54:26.230] [Microsoft.Hosting.Lifetime] Now listening on: http://localhost:5163
+[2026-10-30 08:54:26.239] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-10-30 08:54:26.240] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-10-30 08:54:26.240] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-30 08:54:44.611] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-30 08:54:44.752] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-30 08:54:45.248] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system

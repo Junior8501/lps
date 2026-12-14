@@ -22,6 +22,7 @@ public sealed class DemandPriorityFixtureProvider : IDemandPriorityConfigProvide
     /// </summary>
     public Task<DemandPriorityConfig> GetPriorityConfigAsync(
         long strategyProfileVersionId,
+        DateTime? frozenAtAnchor = null,
         CancellationToken cancellationToken = default)
     {
         // INTEGRATION TODO: 实际实现应调用3号位API获取FrozenStrategySnapshot
@@ -38,7 +39,7 @@ public sealed class DemandPriorityFixtureProvider : IDemandPriorityConfigProvide
             {
                 new PrioritySegmentConfig
                 {
-                    CalculationLayer = 1,
+                    CompetitionRound = 1,
                     SegmentOrder = 1,
                     IsEnabled = true,
                     MatchConditions = new[]
@@ -73,7 +74,7 @@ public sealed class DemandPriorityFixtureProvider : IDemandPriorityConfigProvide
                 },
                 new PrioritySegmentConfig
                 {
-                    CalculationLayer = 1,
+                    CompetitionRound = 1,
                     SegmentOrder = 2,
                     IsEnabled = true,
                     MatchConditions = new[]
@@ -102,7 +103,7 @@ public sealed class DemandPriorityFixtureProvider : IDemandPriorityConfigProvide
                 },
                 new PrioritySegmentConfig
                 {
-                    CalculationLayer = 1,
+                    CompetitionRound = 1,
                     SegmentOrder = 3,
                     IsEnabled = true,
                     MatchConditions = new[]

@@ -17,24 +17,56 @@ public interface IScheduleRunRepository
     /// <summary>
     /// Run 列表查询（G4：0号位 2026-08-29 裁决——3号位 只读 ScheduleRun 运行事实，封装查询接口给 4号位，不降级）。
     /// 可选按 status / runType 过滤，按 Id 倒序取最新，take 缺省 100、上限 200；
+    /// R1（4号位 2026-11-12 运行与下发页业务范围未生效）新增业务范围过滤：
+    ///   allowedDomains = null ⇒ Global 跳过过滤（全量可见）；空集 ⇒ EXISTS 恒假 ⇒ 无 Domain 维度授权 fail-closed 看不到任何批次；
+    ///   非空 ⇒ 仅批次登记域集合与该用户 Domain 授权交集非空才可见；
+    ///   批次 ExpectedDomainKeysJson 空/缺失 ⇒ 受限用户不可见（Q2 裁定：无登记批次仅 Global 可见）。
     /// 只读冻结列，绝不修改 2号位 运行结果语义（状态回填仍由 2号位 运行收口负责）。
     /// </summary>
     Task<IReadOnlyList<ScheduleRunGov>> GetListAsync(
         int? take = null,
         string? status = null,
         string? runType = null,
+        IReadOnlyList<string>? allowedDomains = null,
         CancellationToken ct = default);
 
     /// <summary>
-    /// FAILED 恢复：新建一条 RUNNING ScheduleRun，继承 source 的 RunType / StrategyProfileVersionId / ExpectedDomainKeysJson 基线。
-    /// 绝不动 source（旧 FAILED 记录）；返回新建 ScheduleRun.Id。
+    /// Run 历史**分页**查询（R4，4号位 2026-11-11 运行与下发页改版：runs 列表分页 + total）。
+    /// 服务端分页：返回 <see cref="ScheduleRunGovPage"/>（items + 过滤后 total），按 [StartedAt] DESC, [Id] DESC 稳定排序。
+    /// R1（4号位 2026-11-12 运行与下发页业务范围未生效）业务范围过滤同 <see cref="GetListAsync"/>；
+    /// 本方法 Total = 受限用户可见的**过滤后全量**（与列表同 WHERE），保证页码/总数对齐（4号位 §三 R1 要求）。
+    /// 与 <see cref="GetListAsync"/> 互补（该端点保留数组形状供既有消费方），本方法供新增分页端点使用。
+    /// skip &gt;= 0、pageSize 缺省 100、上限 200（对齐 MaxTake，防无界查询）；只读冻结列，不改 2号位 运行结果语义。
     /// </summary>
-    Task<int> InsertForRecoveryAsync(ScheduleRunGov source, string triggeredBy, CancellationToken ct = default);
+    Task<ScheduleRunGovPage> GetPageAsync(
+        int? skip = null,
+        int? pageSize = null,
+        string? status = null,
+        string? runType = null,
+        IReadOnlyList<string>? allowedDomains = null,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// FAILED 恢复（P1-03）：新建一条 RUNNING ScheduleRun 并**同一事务**为每个预期 Domain 各建一个
+    /// RECOVERY PlanVersion 壳（Status='Created'，VersionCategory='RECOVERY'，SourceScheduleRunId=新 Run Id）。
+    /// 继承 source 的 RunType / StrategyProfileVersionId / ExpectedDomainKeysJson / ScopeJson 基线；
+    /// DataCutoffTime = GETDATE()（恢复 = 用最新数据全量重算，P1-03 §5.2）。
+    /// 任一步失败整体回滚，不产生孤立 RUNNING 运行（2号位 裁定 2：一域一壳、与 Run 同事务）。
+    /// </summary>
+    /// <param name="source">失败源 Run（继承只读基线；调用方须已限定 FULL_SCHEDULE）</param>
+    /// <param name="shells">每预期 Domain 一个壳（计划窗口由调用方继承失败 Run 既有 PlanVersion）</param>
+    /// <param name="triggeredBy">触发来源：<b>恢复人登录名</b>（作为新 Run 的冻结主体，供装载侧业务范围判定；P0-08 初版为字面量 'Recover'，已废止）</param>
+    /// <returns>新建 ScheduleRun.Id</returns>
+    Task<int> InsertForRecoveryWithShellsAsync(
+        ScheduleRunGov source,
+        IReadOnlyList<RecoveryShellSpec> shells,
+        string triggeredBy,
+        CancellationToken ct = default);
 
     /// <summary>
     /// 白天候选运行创建（B-1：0号位 2026-08-29 裁决3——ScheduleRun 创建归 3号位 运行治理侧）。
     /// 单事务原子写入：① ScheduleRun（Status='RUNNING'，冻结 RunType / BasePlanVersionId / StrategyProfileVersionId / ExpectedDomainKeysJson）；
-    ///                 ② 新建 Candidate PlanVersion 壳（Status='BUILDING'，VersionCategory='CANDIDATE'，SourceScheduleRunId=新 Run Id）。
+    ///                 ② 新建 Candidate PlanVersion 壳（Status='Created'，VersionCategory='CANDIDATE'，SourceScheduleRunId=新 Run Id）。
     /// 任一步失败整体回滚，不产生孤立 RUNNING 运行。触发 2号位 主流程不在本方法内（契约接缝，见 IRunLifecycleService）。
     /// </summary>
     /// <param name="spec">创建入参（RunType / DomainKey / BasePlanVersionId / DataCutoffTime / Actor / 壳计划窗口）</param>
@@ -46,5 +78,14 @@ public interface IScheduleRunRepository
         CandidateRunCreateSpec spec,
         long strategyProfileVersionId,
         string triggeredBy,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// 策略包删除 FK 防护（2026-10-26 同 R1 口径）：统计引用任一给定 StrategyProfileVersionId 的 ScheduleRun（运行）行数
+    /// （ScheduleRun.StrategyProfileVersionId FK；**不区分状态**——物理删除该策略包版本会连带 FK 违约，
+    /// 故任何运行引用都应阻断删除）。返回 0=可安全删，&gt;0=被引用须拒绝。传入空列表返回 0。Dapper `IN @Ids` 多值。
+    /// </summary>
+    Task<int> CountReferencingStrategyProfileVersionAsync(
+        IReadOnlyList<long> strategyProfileVersionIds,
         CancellationToken ct = default);
 }

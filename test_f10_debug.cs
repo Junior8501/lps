@@ -41,7 +41,7 @@ var input = new ProductionInstructionPositionInput
         {
             StageCode = "S10",
             StageSequence = 1,
-            CumulativeCompletedQty = 30m,
+            GoodCompletedQty = 30m,
             SnapshotId = 1
         }
     }

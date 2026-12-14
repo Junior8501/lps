@@ -1,0 +1,4 @@
+[2026-10-19 10:58:12.805 WARN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-19 10:58:46.960 WARN] [LPS.APS.Engine.Services.Auth.AuthService] 登录失败: 用户不存在 UserCode=__probe_no_such__
+[2026-10-19 13:40:56.990 WARN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-19 13:40:57.166 WARN] [LPS.APS.Engine.Services.Auth.AuthService] 登录失败: 用户不存在 UserCode=__probe__

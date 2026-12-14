@@ -1,0 +1,19 @@
+[2026-09-23 15:33:57.349] [] ========================================
+[2026-09-23 15:33:57.390] [] LPS.APS 应用程序启动中...
+[2026-09-23 15:33:57.391] [] ========================================
+[2026-09-23 15:33:58.767] [] LPS.APS 应用程序启动完成
+[2026-09-23 15:33:58.992] [Microsoft.Hosting.Lifetime] Now listening on: http://localhost:5163
+[2026-09-23 15:33:59.116] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-09-23 15:33:59.117] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-09-23 15:33:59.117] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-09-23 15:54:50.082] [] ========================================
+[2026-09-23 15:54:50.122] [] LPS.APS 应用程序启动中...
+[2026-09-23 15:54:50.123] [] ========================================
+[2026-09-23 15:54:51.688] [] LPS.APS 应用程序启动完成
+[2026-09-23 15:54:51.936] [Microsoft.Hosting.Lifetime] Now listening on: http://localhost:5163
+[2026-09-23 15:54:52.060] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-09-23 15:54:52.061] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-09-23 15:54:52.062] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-09-23 15:55:27.020] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-09-23 18:16:01.244] [Hangfire.Server.BackgroundProcessingServer] Stopping the server due to DomainUnload or ProcessExit event...
+[2026-09-23 18:16:01.260] [Hangfire.Server.BackgroundServerProcess] Server aps-cn1000-7050wdcx:31840:555ee9a1 caught shutdown signal...

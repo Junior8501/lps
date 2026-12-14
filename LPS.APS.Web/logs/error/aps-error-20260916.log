@@ -1,0 +1,35 @@
+[2026-09-16 16:37:08.565 ERROR] [LPS.APS.Application.Services.SchedulingOrchestrator] 读取 ExpectedDomainKeysJson 失败: ScheduleRunId=1
+System.InvalidOperationException: ScheduleRun 1 的 ExpectedDomainKeysJson 为空/缺失
+   at LPS.APS.Engine.Services.Sync.ScheduleRunService.GetExpectedDomainKeysAsync(Int32 scheduleRunId, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Services\Sync\ScheduleRunService.cs:line 113
+   at LPS.APS.Application.Services.SchedulingOrchestrator.RunSchedulingAutoAsync(CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\SchedulingOrchestrator.cs:line 83
+
+----------------------------------------
+[2026-09-16 16:57:06.882 ERROR] [LPS.APS.Application.Services.PeggingOrchestrator] [Pegging] 编排异常: PlanVersionId=387
+System.InvalidOperationException: Supply 排序策略上下文不完整：SchedulingContext.StrategyProfileVersionId 为空。正式运行必须有冻结策略版本，禁止静默回退。
+   at LPS.APS.Application.Services.PeggingOrchestrator.ExecutePeggingWorkflowAsync(PeggingExecutionRequest request, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\PeggingOrchestrator.cs:line 89
+
+----------------------------------------
+[2026-09-16 17:20:43.181 ERROR] [LPS.APS.Engine.Services.Sync.MESSnapshotSyncService] SyncOperationProgress 失败: 未找到当日 RUNNING ScheduleRun，请确认 NightlyBatch（00:30）已正常完成
+
+----------------------------------------
+[2026-09-16 17:28:03.177 ERROR] [LPS.APS.Engine.Services.Sync.MESSnapshotSyncService] SyncWorkOrder 异常: elapsed=12178ms
+Microsoft.Data.SqlClient.SqlException (0x80131904): 不能将值 NULL 插入列 'PlannedQty'，表 'APS_Production.dbo.MESWorkOrderSnapshot'；列不允许有 Null 值。INSERT 失败。
+   at Microsoft.Data.SqlClient.SqlConnection.OnError(SqlException exception, Boolean breakConnection, Action`1 wrapCloseInAction)
+   at Microsoft.Data.SqlClient.SqlInternalConnection.OnError(SqlException exception, Boolean breakConnection, Action`1 wrapCloseInAction)
+   at Microsoft.Data.SqlClient.TdsParser.ThrowExceptionAndWarning(TdsParserStateObject stateObj, SqlCommand command, Boolean callerHasConnectionLock, Boolean asyncClose)
+   at Microsoft.Data.SqlClient.TdsParser.TryRun(RunBehavior runBehavior, SqlCommand cmdHandler, SqlDataReader dataStream, BulkCopySimpleResultSet bulkCopyHandler, TdsParserStateObject stateObj, Boolean& dataReady)
+   at Microsoft.Data.SqlClient.SqlCommand.FinishExecuteReader(SqlDataReader ds, RunBehavior runBehavior, String resetOptionsString, Boolean isInternal, Boolean forDescribeParameterEncryption, Boolean shouldCacheForAlwaysEncrypted)
+   at Microsoft.Data.SqlClient.SqlCommand.CompleteAsyncExecuteReader(Boolean isInternal, Boolean forDescribeParameterEncryption)
+   at Microsoft.Data.SqlClient.SqlCommand.InternalEndExecuteNonQuery(IAsyncResult asyncResult, Boolean isInternal, String endMethod)
+   at Microsoft.Data.SqlClient.SqlCommand.EndExecuteNonQueryInternal(IAsyncResult asyncResult)
+   at Microsoft.Data.SqlClient.SqlCommand.EndExecuteNonQueryAsync(IAsyncResult asyncResult)
+   at Microsoft.Data.SqlClient.SqlCommand.<>c.<InternalExecuteNonQueryAsync>b__193_1(IAsyncResult asyncResult)
+   at System.Threading.Tasks.TaskFactory`1.FromAsyncCoreLogic(IAsyncResult iar, Func`2 endFunction, Action`1 endAction, Task`1 promise, Boolean requiresSynchronization)
+--- End of stack trace from previous location ---
+   at Dapper.SqlMapper.ExecuteImplAsync(IDbConnection cnn, CommandDefinition command, Object param) in /_/Dapper/SqlMapper.Async.cs:line 663
+   at LPS.APS.Engine.Data.DatabaseConnectionManager.ExecuteAsync(String sql, Object parameters, CommandType commandType, DatabaseId db, Nullable`1 commandTimeout) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Data\DatabaseConnectionManager.cs:line 193
+   at LPS.APS.Engine.Services.Sync.MESSnapshotSyncService.SyncSnapshotAsync(String spName, String logStep) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Services\Sync\MESSnapshotSyncService.cs:line 64
+ClientConnectionId:83749b97-9c7e-40da-9d60-bd8255ba9fb6
+Error Number:515,State:2,Class:16
+
+----------------------------------------

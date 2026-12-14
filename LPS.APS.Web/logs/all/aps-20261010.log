@@ -1,0 +1,62 @@
+[2026-10-10 10:52:58.087 INF] [] ========================================
+[2026-10-10 10:52:58.123 INF] [] LPS.APS 应用程序启动中...
+[2026-10-10 10:52:58.124 INF] [] ========================================
+[2026-10-10 10:52:59.514 INF] [] LPS.APS 应用程序启动完成
+[2026-10-10 10:52:59.519 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting starting
+[2026-10-10 10:52:59.657 INF] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5380
+[2026-10-10 10:52:59.675 INF] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-10-10 10:52:59.676 INF] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-10-10 10:52:59.676 INF] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-10 10:52:59.677 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting started
+[2026-10-10 10:53:12.160 WRN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-10 10:53:12.367 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-10 10:53:12.921 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-10-10 13:14:33.986 INF] [] ========================================
+[2026-10-10 13:14:34.020 INF] [] LPS.APS 应用程序启动中...
+[2026-10-10 13:14:34.020 INF] [] ========================================
+[2026-10-10 13:14:34.810 INF] [] LPS.APS 应用程序启动完成
+[2026-10-10 13:14:34.816 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting starting
+[2026-10-10 13:14:34.900 INF] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5390
+[2026-10-10 13:14:34.909 INF] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-10-10 13:14:34.909 INF] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-10-10 13:14:34.910 INF] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-10 13:14:34.910 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting started
+[2026-10-10 13:14:42.360 WRN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-10 13:14:42.507 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-10 13:14:43.013 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system
+[2026-10-10 16:12:40.915 INF] [] ========================================
+[2026-10-10 16:12:40.951 INF] [] LPS.APS 应用程序启动中...
+[2026-10-10 16:12:40.952 INF] [] ========================================
+[2026-10-10 16:12:41.370 FTL] [] LPS.APS 应用程序启动失败
+System.AggregateException: Some services are not able to be constructed (Error while validating the service descriptor 'ServiceType: System.Runtime.Serialization.ISerializable Lifetime: Scoped ImplementationType: LPS.APS.Application.Services.SnapshotRunResolutionException': Unable to resolve service for type 'System.String' while attempting to activate 'LPS.APS.Application.Services.SnapshotRunResolutionException'.)
+ ---> System.InvalidOperationException: Error while validating the service descriptor 'ServiceType: System.Runtime.Serialization.ISerializable Lifetime: Scoped ImplementationType: LPS.APS.Application.Services.SnapshotRunResolutionException': Unable to resolve service for type 'System.String' while attempting to activate 'LPS.APS.Application.Services.SnapshotRunResolutionException'.
+ ---> System.InvalidOperationException: Unable to resolve service for type 'System.String' while attempting to activate 'LPS.APS.Application.Services.SnapshotRunResolutionException'.
+   at Microsoft.Extensions.DependencyInjection.ServiceLookup.CallSiteFactory.CreateArgumentCallSites(ServiceIdentifier serviceIdentifier, Type implementationType, CallSiteChain callSiteChain, ParameterInfo[] parameters, Boolean throwIfCallSiteNotFound)
+   at Microsoft.Extensions.DependencyInjection.ServiceLookup.CallSiteFactory.CreateConstructorCallSite(ResultCache lifetime, ServiceIdentifier serviceIdentifier, Type implementationType, CallSiteChain callSiteChain)
+   at Microsoft.Extensions.DependencyInjection.ServiceLookup.CallSiteFactory.CreateExact(ServiceDescriptor descriptor, ServiceIdentifier serviceIdentifier, CallSiteChain callSiteChain, Int32 slot)
+   at Microsoft.Extensions.DependencyInjection.ServiceLookup.CallSiteFactory.TryCreateExact(ServiceDescriptor descriptor, ServiceIdentifier serviceIdentifier, CallSiteChain callSiteChain, Int32 slot)
+   at Microsoft.Extensions.DependencyInjection.ServiceLookup.CallSiteFactory.GetCallSite(ServiceDescriptor serviceDescriptor, CallSiteChain callSiteChain)
+   at Microsoft.Extensions.DependencyInjection.ServiceProvider.ValidateService(ServiceDescriptor descriptor)
+   --- End of inner exception stack trace ---
+   at Microsoft.Extensions.DependencyInjection.ServiceProvider.ValidateService(ServiceDescriptor descriptor)
+   at Microsoft.Extensions.DependencyInjection.ServiceProvider..ctor(ICollection`1 serviceDescriptors, ServiceProviderOptions options)
+   --- End of inner exception stack trace ---
+   at Microsoft.Extensions.DependencyInjection.ServiceProvider..ctor(ICollection`1 serviceDescriptors, ServiceProviderOptions options)
+   at Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions.BuildServiceProvider(IServiceCollection services, ServiceProviderOptions options)
+   at Microsoft.Extensions.Hosting.HostApplicationBuilder.Build()
+   at Microsoft.AspNetCore.Builder.WebApplicationBuilder.Build()
+   at Program.<Main>$(String[] args) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Web\Program.cs:line 270
+[2026-10-10 16:12:41.390 INF] [] LPS.APS 应用程序关闭
+[2026-10-10 16:18:12.526 INF] [] ========================================
+[2026-10-10 16:18:12.558 INF] [] LPS.APS 应用程序启动中...
+[2026-10-10 16:18:12.558 INF] [] ========================================
+[2026-10-10 16:18:13.586 INF] [] LPS.APS 应用程序启动完成
+[2026-10-10 16:18:13.591 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting starting
+[2026-10-10 16:18:13.712 INF] [Microsoft.Hosting.Lifetime] Now listening on: http://127.0.0.1:5401
+[2026-10-10 16:18:13.725 INF] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-10-10 16:18:13.726 INF] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-10-10 16:18:13.726 INF] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-10-10 16:18:13.726 DBG] [Microsoft.Extensions.Hosting.Internal.Host] Hosting started
+[2026-10-10 16:18:45.711 WRN] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-10-10 16:18:46.022 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录尝试: UserCode=admin
+[2026-10-10 16:18:46.538 INF] [LPS.APS.Engine.Services.Auth.AuthService] 登录成功: UserCode=admin, Roles=aps.admin.system

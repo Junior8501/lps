@@ -1,0 +1,78 @@
+[2026-09-16 11:59:17.864] [] ========================================
+[2026-09-16 11:59:17.909] [] LPS.APS 应用程序启动中...
+[2026-09-16 11:59:17.910] [] ========================================
+[2026-09-16 11:59:20.290] [] LPS.APS 应用程序启动完成
+[2026-09-16 11:59:20.538] [Microsoft.Hosting.Lifetime] Now listening on: http://localhost:5163
+[2026-09-16 11:59:20.653] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-09-16 11:59:20.654] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-09-16 11:59:20.654] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-09-16 16:35:32.181] [] ========================================
+[2026-09-16 16:35:32.218] [] LPS.APS 应用程序启动中...
+[2026-09-16 16:35:32.218] [] ========================================
+[2026-09-16 16:35:33.232] [] LPS.APS 应用程序启动完成
+[2026-09-16 16:35:33.340] [Microsoft.Hosting.Lifetime] Now listening on: http://localhost:5163
+[2026-09-16 16:35:33.352] [Microsoft.Hosting.Lifetime] Application started. Press Ctrl+C to shut down.
+[2026-09-16 16:35:33.352] [Microsoft.Hosting.Lifetime] Hosting environment: Development
+[2026-09-16 16:35:33.352] [Microsoft.Hosting.Lifetime] Content root path: D:\AIProjs\gitprojs\lpscode\LPS.APS.Web
+[2026-09-16 16:35:51.428] [Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware] Failed to determine the https port for redirect.
+[2026-09-16 16:37:08.512] [LPS.APS.Application.Services.SchedulingOrchestrator] 排程发令枪：自动查找待排 FULL_SCHEDULE ScheduleRun（RUNNING + 有 Created PlanVersion）
+[2026-09-16 16:37:08.560] [LPS.APS.Application.Services.SchedulingOrchestrator] 成功领取 ScheduleRun: ScheduleRunId=1
+[2026-09-16 16:37:08.565] [LPS.APS.Application.Services.SchedulingOrchestrator] 读取 ExpectedDomainKeysJson 失败: ScheduleRunId=1
+System.InvalidOperationException: ScheduleRun 1 的 ExpectedDomainKeysJson 为空/缺失
+   at LPS.APS.Engine.Services.Sync.ScheduleRunService.GetExpectedDomainKeysAsync(Int32 scheduleRunId, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Services\Sync\ScheduleRunService.cs:line 113
+   at LPS.APS.Application.Services.SchedulingOrchestrator.RunSchedulingAutoAsync(CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\SchedulingOrchestrator.cs:line 83
+[2026-09-16 16:37:08.596] [LPS.APS.Engine.Services.Sync.ScheduleRunService] ScheduleRun 失败: ScheduleRunId=1
+[2026-09-16 16:54:13.278] [LPS.APS.Application.Services.SchedulingOrchestrator] 排程发令枪：自动查找待排 FULL_SCHEDULE ScheduleRun（RUNNING + 有 Created PlanVersion）
+[2026-09-16 16:54:13.282] [LPS.APS.Application.Services.SchedulingOrchestrator] 未找到待排 FULL_SCHEDULE ScheduleRun（RUNNING + 有 Created PlanVersion），跳过本次触发
+[2026-09-16 16:57:02.622] [LPS.APS.Application.Services.SchedulingOrchestrator] 排程发令枪：自动查找待排 FULL_SCHEDULE ScheduleRun（RUNNING + 有 Created PlanVersion）
+[2026-09-16 16:57:02.624] [LPS.APS.Application.Services.SchedulingOrchestrator] 成功领取 ScheduleRun: ScheduleRunId=476
+[2026-09-16 16:57:02.638] [LPS.APS.Application.Services.SchedulingOrchestrator] Domain_Dependency 无本次 Run 内有效依赖边，按 ExpectedDomainKeysJson 冻结顺序执行（1 域）
+[2026-09-16 16:57:02.649] [LPS.APS.Application.Services.SchedulingOrchestrator] 排程开始: PlanVersionId=387, ScheduleRunId=476
+[2026-09-16 16:57:02.655] [LPS.APS.Application.Services.SchedulingOrchestrator] [387] 阶段1: 装载排程沙盘
+[2026-09-16 16:57:02.675] [LPS.APS.Application.Services.SchedulingOrchestrator] [387] 1.4 资源加载: 5374
+[2026-09-16 16:57:02.771] [LPS.APS.Application.Services.SchedulingOrchestrator] [387] 1.5 库存加载: 86773 个(物料+产品族+工厂) 组合
+[2026-09-16 16:57:02.771] [LPS.APS.Application.Services.SchedulingOrchestrator] [387] 1.6 跳过预拆批（Task将由Pegging生成）
+[2026-09-16 16:57:02.774] [LPS.APS.Application.Services.SchedulingOrchestrator] [387] 1.7 MES进度装载: 0 条
+[2026-09-16 16:57:02.774] [LPS.APS.Application.Services.SchedulingOrchestrator] [387] 沙盘装载完成: Tasks=0, Resources=5374, MESKeys=0, 耗时=118ms
+[2026-09-16 16:57:02.774] [LPS.APS.Application.Services.SchedulingOrchestrator] [387] 阶段2: Pegging 供需挂钩
+[2026-09-16 16:57:02.784] [LPS.APS.Application.Services.PeggingOrchestrator] [Pegging] 开始: PlanVersionId=387, 订单数=0
+[2026-09-16 16:57:06.882] [LPS.APS.Application.Services.PeggingOrchestrator] [Pegging] BOM 快照加载完成: PlanVersionId=387, 边数=2
+[2026-09-16 16:57:06.882] [LPS.APS.Application.Services.PeggingOrchestrator] [Pegging] 编排异常: PlanVersionId=387
+System.InvalidOperationException: Supply 排序策略上下文不完整：SchedulingContext.StrategyProfileVersionId 为空。正式运行必须有冻结策略版本，禁止静默回退。
+   at LPS.APS.Application.Services.PeggingOrchestrator.ExecutePeggingWorkflowAsync(PeggingExecutionRequest request, CancellationToken cancellationToken) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Application\Services\PeggingOrchestrator.cs:line 89
+[2026-09-16 16:57:06.884] [LPS.APS.Application.Services.SchedulingOrchestrator] [387] Pegging 部分失败: 1/1，继续排程
+[2026-09-16 16:57:06.885] [LPS.APS.Application.Services.SchedulingOrchestrator] [387] Pegging 失败 OrderId=0: Supply 排序策略上下文不完整：SchedulingContext.StrategyProfileVersionId 为空。正式运行必须有冻结策略版本，禁止静默回退。
+[2026-09-16 16:57:06.886] [LPS.APS.Application.Services.SchedulingOrchestrator] [387] Pegging 完成: 生成Task=0, 分配=0
+[2026-09-16 16:57:06.887] [LPS.APS.Application.Services.SchedulingOrchestrator] [387] 阶段3: 有限产能排程已在Pegging阶段完成
+[2026-09-16 16:57:06.887] [LPS.APS.Application.Services.SchedulingOrchestrator] [387] 阶段4: 排程结果已在Pegging阶段持久化
+[2026-09-16 16:57:06.889] [LPS.APS.Application.Services.SchedulingOrchestrator] [387] 阶段6: 快照封存
+[2026-09-16 16:57:06.890] [LPS.APS.Application.Services.SnapshotService] [387] SnapshotService.SaveAsync: V1 stub，快照未持久化
+[2026-09-16 16:57:06.890] [LPS.APS.Application.Services.SchedulingOrchestrator] [387] 快照封存完成: 压缩后=0.0MB, SHA256=000000000000...
+[2026-09-16 16:57:06.894] [LPS.APS.Application.Services.SchedulingOrchestrator] [387] Domain 性能指标: DomainKey=FAMILY_X, Demand=0, LPD=0, FinalTask=0, ContextBuild=118ms, Pegging=0ms, Solver=0ms, Persist=0ms, Total=4241ms
+[2026-09-16 16:57:06.894] [LPS.APS.Application.Services.SchedulingOrchestrator] 排程完成: PlanVersionId=387, 已排=0, 未排=1, 耗时=4241ms
+[2026-09-16 16:57:06.899] [LPS.APS.Engine.Services.Sync.ScheduleRunService] ScheduleRun 失败: ScheduleRunId=476
+[2026-09-16 16:57:06.899] [LPS.APS.Application.Services.SchedulingOrchestrator] 排程发令枪完成: ScheduleRunId=476, Domain=1, 成功=0/1, 耗时=4264ms
+[2026-09-16 17:20:43.169] [LPS.APS.Engine.Services.Sync.MESSnapshotSyncService] SyncOperationProgress 开始
+[2026-09-16 17:20:43.181] [LPS.APS.Engine.Services.Sync.MESSnapshotSyncService] SyncOperationProgress 失败: 未找到当日 RUNNING ScheduleRun，请确认 NightlyBatch（00:30）已正常完成
+[2026-09-16 17:23:31.346] [LPS.APS.Engine.Services.Sync.MESSnapshotSyncService] SyncOperationProgress 开始
+[2026-09-16 17:24:00.123] [LPS.APS.Engine.Services.Sync.MESSnapshotSyncService] SyncOperationProgress 完成: ScheduleRunId=477, rows=768794, elapsed=28776ms
+[2026-09-16 17:27:50.998] [LPS.APS.Engine.Services.Sync.MESSnapshotSyncService] SyncWorkOrder 开始
+[2026-09-16 17:28:03.177] [LPS.APS.Engine.Services.Sync.MESSnapshotSyncService] SyncWorkOrder 异常: elapsed=12178ms
+Microsoft.Data.SqlClient.SqlException (0x80131904): 不能将值 NULL 插入列 'PlannedQty'，表 'APS_Production.dbo.MESWorkOrderSnapshot'；列不允许有 Null 值。INSERT 失败。
+   at Microsoft.Data.SqlClient.SqlConnection.OnError(SqlException exception, Boolean breakConnection, Action`1 wrapCloseInAction)
+   at Microsoft.Data.SqlClient.SqlInternalConnection.OnError(SqlException exception, Boolean breakConnection, Action`1 wrapCloseInAction)
+   at Microsoft.Data.SqlClient.TdsParser.ThrowExceptionAndWarning(TdsParserStateObject stateObj, SqlCommand command, Boolean callerHasConnectionLock, Boolean asyncClose)
+   at Microsoft.Data.SqlClient.TdsParser.TryRun(RunBehavior runBehavior, SqlCommand cmdHandler, SqlDataReader dataStream, BulkCopySimpleResultSet bulkCopyHandler, TdsParserStateObject stateObj, Boolean& dataReady)
+   at Microsoft.Data.SqlClient.SqlCommand.FinishExecuteReader(SqlDataReader ds, RunBehavior runBehavior, String resetOptionsString, Boolean isInternal, Boolean forDescribeParameterEncryption, Boolean shouldCacheForAlwaysEncrypted)
+   at Microsoft.Data.SqlClient.SqlCommand.CompleteAsyncExecuteReader(Boolean isInternal, Boolean forDescribeParameterEncryption)
+   at Microsoft.Data.SqlClient.SqlCommand.InternalEndExecuteNonQuery(IAsyncResult asyncResult, Boolean isInternal, String endMethod)
+   at Microsoft.Data.SqlClient.SqlCommand.EndExecuteNonQueryInternal(IAsyncResult asyncResult)
+   at Microsoft.Data.SqlClient.SqlCommand.EndExecuteNonQueryAsync(IAsyncResult asyncResult)
+   at Microsoft.Data.SqlClient.SqlCommand.<>c.<InternalExecuteNonQueryAsync>b__193_1(IAsyncResult asyncResult)
+   at System.Threading.Tasks.TaskFactory`1.FromAsyncCoreLogic(IAsyncResult iar, Func`2 endFunction, Action`1 endAction, Task`1 promise, Boolean requiresSynchronization)
+--- End of stack trace from previous location ---
+   at Dapper.SqlMapper.ExecuteImplAsync(IDbConnection cnn, CommandDefinition command, Object param) in /_/Dapper/SqlMapper.Async.cs:line 663
+   at LPS.APS.Engine.Data.DatabaseConnectionManager.ExecuteAsync(String sql, Object parameters, CommandType commandType, DatabaseId db, Nullable`1 commandTimeout) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Data\DatabaseConnectionManager.cs:line 193
+   at LPS.APS.Engine.Services.Sync.MESSnapshotSyncService.SyncSnapshotAsync(String spName, String logStep) in D:\AIProjs\gitprojs\lpscode\LPS.APS.Engine\Services\Sync\MESSnapshotSyncService.cs:line 64
+ClientConnectionId:83749b97-9c7e-40da-9d60-bd8255ba9fb6
+Error Number:515,State:2,Class:16

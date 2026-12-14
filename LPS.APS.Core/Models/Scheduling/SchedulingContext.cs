@@ -1,3 +1,4 @@
+using LPS.APS.Core.Entities.APS;
 using LPS.APS.Shared.Models;
 
 namespace LPS.APS.Core.Models.Scheduling;
@@ -51,6 +52,14 @@ public class SchedulingContext
     public DateTime PlanHorizonEnd { get; set; }
 
     /// <summary>
+    /// 本次运行的数据截止时点（ScheduleRun.DataCutoffTime 冻结值）。
+    /// 供给事实/库存快照/PI Position/占位可用时间均以此为准，禁止用 DateTime.Now。
+    /// 【2号位填充】由 ExecuteDomainAsync 传入的 scheduleRun.DataCutoffTime 落到此处；
+    /// 手动/联调入口（dataCutoffTime=null）时为 null，下游回退 DateTime.Now。
+    /// </summary>
+    public DateTime? DataCutoffTime { get; set; }
+
+    /// <summary>
     /// 待排程的任务列表（由2号位填充，1号位填写StartTime/EndTime）
     /// 【2号位填充】阶段2 Pegging + 拆批后生成（每个订单工序展开为独立 Task）
     /// 【1号位消费】阶段3 填充 PlannedStartTime/PlannedEndTime
@@ -76,6 +85,34 @@ public class SchedulingContext
     public Dictionary<string, DateTime> VirtualInventory { get; set; } = new();
 
     /// <summary>
+    /// **Run 级上两级日历事实（工厂／生产部门）**——`ProductionWorkCalendarSlot` 原始有效行。
+    ///
+    /// <para>【为什么放在这里】0号位 2026-11-25 统一答复 §2：Run 启动时已统一装载三级日历，
+    /// 但没有在共享上下文里保留工厂／部门两级，导致 Pegging 侧按 Domain 重复读库。
+    /// 本属性把**已装载的原始行**留在 Run 上下文里，各 Domain 直接复用，不再重复查库。</para>
+    ///
+    /// <para>【边界】只放**原始事实行**（现库 93 行），不是合成后的窗口、不是快照表：
+    /// 各 Domain 仍按自身合法 Stage／部门／资源范围投影成 `DepartmentWorkWindows`；
+    /// 三级继承、OFF 硬约束、资源资格与 Domain 计算边界**一律不变**。</para>
+    ///
+    /// <para>【空值语义】空 = 未装载（老调用方／单测／探针手工构造上下文）⇒ 消费方**回落自行查库**，
+    /// 与改造前逐字一致，零回归。</para>
+    /// </summary>
+    public List<ProductionWorkCalendarSlot> UpperLevelCalendarFacts { get; set; } = new();
+
+    /// <summary>
+    /// **Run 级上两级日历是否已成功装载**（2026-11-26，0号位 审核 §2）。
+    ///
+    /// 必须与 <see cref="UpperLevelCalendarFacts"/> 分开表达，因为「**装载成功但确实为空**」
+    /// 与「**尚未装载**」是两件事：
+    ///   · `false` ⇒ 未装载（老调用方／单测／手工构造上下文）⇒ 消费方**回落自行查库**；
+    ///   · `true` ＋ 集合为空 ⇒ **已装载、本 Run 确无上两级日历事实** ⇒ 消费方**必须按空处理**，
+    ///     **不得**再查库、也不得混用别的时间切面。
+    /// 原实现只看 `Count > 0`，把这两种情况混成一个，导致「装载为空」时会静默重查。
+    /// </summary>
+    public bool UpperLevelCalendarFactsLoaded { get; set; }
+
+    /// <summary>
     /// 现货库存（L5 内存消费层，阶段1.5 从 InventoryBalance 装载）
     /// Key = "MaterialCode|ProductFamilyId|FactoryId"（字符串复合键以便序列化）
     /// Value = 可用量（OnHandQty - AllocatedQty）
@@ -94,7 +131,7 @@ public class SchedulingContext
     /// 排产策略配置（由0号位在界面配置，2号位装载）
     /// 【0号位配置】用户在界面维护 StrategyProfile/RuleSet/ParameterSet
     /// 【3号位填充】阶段0.1 根据 StrategyProfileVersionId 加载规则参数
-    /// 【1号位消费】阶段3 读取 Mode/FrozenHorizonDays/DefaultSetupMinutes 等配置
+    /// 【1号位消费】阶段3 读取 Mode/FrozenHorizonDays 等配置
     /// </summary>
     public StrategyConfig Strategy { get; set; } = new();
 
@@ -147,6 +184,33 @@ public class SchedulingContext
     /// </summary>
     public static string BuildMESKey(string productionInstructionNo, string materialCode, string stageCode)
         => $"{productionInstructionNo}|{materialCode}|{stageCode}";
+
+    /// <summary>
+    /// **Run 级资源资格事实**（0号位 2026-11-29 §八：同一 Run 各 Domain 必须使用同一可信数据切面）。
+    ///
+    /// <para>【为什么放在这里】现在 `OperationResourceEligibility` 是在每个 Domain 的
+    /// `BuildSolveRequestAsync` 里各查一次 ⇒ 域与域之间时点不同，不是同一切面。
+    /// 本属性让 Run 入口**一次装载**、各 Domain 只读复用。</para>
+    ///
+    /// <para>【空值语义】（与 <see cref="UpperLevelCalendarFacts"/> 同型）
+    /// `RunResourceEligibilityLoaded = false` ⇒ 未装载（老调用方／单测／手工构造上下文）
+    /// ⇒ 消费方**回落自行查库**，与改造前逐字一致；
+    /// `true` ＋ 集合为空 ⇒ 已装载、本 Run 确无资格事实 ⇒ 按空处理、不得再查库。</para>
+    ///
+    /// <para>【批次身份】装载时按批记录（RunId／批号／范围口径／物料数／行数／时刻／是否严格同切面），
+    /// 由装载方写日志；本属性只承载事实行，不承载批次元数据。</para>
+    /// </summary>
+    public List<OperationResourceEligibility> RunResourceEligibilityFacts { get; set; } = new();
+
+    /// <summary>Run 级资源资格是否已成功装载（见 <see cref="RunResourceEligibilityFacts"/> 的空值语义）。</summary>
+    public bool RunResourceEligibilityLoaded { get; set; }
+
+    /// <summary>
+    /// Run 级资格装载时**圈定的物料范围**（不论该物料有没有资格行都被记进来）。
+    /// 用途：消费侧据此判断「这个物料是本 Run 圈过的（0 行＝确实没有）」还是
+    /// 「根本没圈进来（需按批 2 补装，并如实标注非严格同切面）」。
+    /// </summary>
+    public HashSet<int> RunResourceEligibilityScope { get; set; } = new();
 }
 
 /// <summary>
@@ -218,11 +282,6 @@ public class SchedulingTask
     public double DurationMinutes { get; set; }
 
     /// <summary>
-    /// 换型属性（模具编号/颜色代码/材质规格，由5号位在阶段2.3标注）
-    /// </summary>
-    public string? SetupAttribute { get; set; }
-
-    /// <summary>
     /// 客户交期（用于倒排寻址）
     /// </summary>
     public DateTime? CustomerDueDate { get; set; }
@@ -262,6 +321,12 @@ public class SchedulingResource
     /// 设备名称
     /// </summary>
     public string ResourceName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 业务编码（来自 Resource.ResourceCode；人工槽合成资源为 MAN: 前缀合成码）。
+    /// 用于 BottleneckMode 锚点反查与落库回写，非展示字段。
+    /// </summary>
+    public string ResourceCode { get; set; } = string.Empty;
 
     /// <summary>
     /// 工厂ID
@@ -305,19 +370,9 @@ public class StrategyConfig
     public int FirmHorizonDays { get; set; } = 7;
 
     /// <summary>
-    /// 默认换型时间（分钟）
-    /// </summary>
-    public double DefaultSetupMinutes { get; set; } = 30;
-
-    /// <summary>
     /// 排程模式：Backward（倒排）/ Forward（正排）
     /// </summary>
     public SchedulingMode Mode { get; set; } = SchedulingMode.BackwardThenForward;
-
-    /// <summary>
-    /// 换型优化前瞻窗口大小
-    /// </summary>
-    public int SetupLookAheadSize { get; set; } = 5;
 }
 
 /// <summary>

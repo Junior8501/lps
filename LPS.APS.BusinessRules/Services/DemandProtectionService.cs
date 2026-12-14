@@ -11,7 +11,7 @@ namespace LPS.APS.BusinessRules.Services;
 ///
 /// 【职责边界】
 /// - 查看：5号位自己实现（直接查库）
-/// - 释放：必须通过2号位Application Service
+/// - 释放：通过 DemandProtectionAppService（Application 层）中转调用
 /// </summary>
 public class DemandProtectionService
 {
@@ -34,7 +34,9 @@ public class DemandProtectionService
         int take = 100,
         CancellationToken ct = default)
     {
-        if (take <= 0 || take > 500) take = 100;
+        // 越界夹上限不静默回落（4号位 10-19 R2 同型扫描批修）。
+        if (take <= 0) take = 100;
+        if (take > 500) take = 500;
 
         return await _repository.QueryAsync(
             demandKey, supplyKey, lockType, status, skip, take, ct);
